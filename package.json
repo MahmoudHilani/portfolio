@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "build:monkey": "cd wasm/monkey && GOOS=js GOARCH=wasm go build -trimpath -ldflags='-s -w' -o ../../public/monkey/monkey.wasm . && cp \"$(go env GOROOT)/lib/wasm/wasm_exec.js\" ../../public/monkey/wasm_exec.js"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.2.0",
