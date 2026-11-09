@@ -17,7 +17,6 @@ import {
   paintHero,
   paintPrint,
   paintStatement,
-  type Assets,
   type HandPainting,
   type Painting,
   type Rect,
@@ -186,7 +185,9 @@ export function Theatre() {
     }
     let frameRequest = 0;
     let disposed = false;
-    let assets: Assets | null = null;
+    let portrait: HTMLImageElement | null = null;
+    let hand: HTMLImageElement | null = null;
+    let terrain: HTMLImageElement | null = null;
     let handPainting: HandPainting | null = null;
     let viewport: Viewport | null = null;
     // The browser's bars and the strip behind them take the colour of the
@@ -220,34 +221,43 @@ export function Theatre() {
       films.set(work.id, { scene, at: 0, lastAt: 0 });
     };
 
-    // Pictures arrive after the stage is up, each repainting only its scene.
-    const loadPictures = () => {
-      works.forEach((work) => {
-        const needed = imagesFor(work.art);
-        if (needed.length === 0 || pictures.has(work.id)) return;
-        void Promise.all(needed.map(loadImage))
-          .then((images) => {
-            if (disposed) return;
-            pictures.set(work.id, images);
-            paintWork(work);
-            state.needsDraw = true;
-          })
-          .catch(() => undefined);
-      });
+    // Pictures arrive as their scene nears the stage, each repainting only it.
+    const requested = new Set<string>();
+    const loadPictures = (work: Work) => {
+      const needed = imagesFor(work.art);
+      if (needed.length === 0 || requested.has(work.id)) return;
+      requested.add(work.id);
+      void Promise.all(needed.map(loadImage))
+        .then((images) => {
+          if (disposed) return;
+          pictures.set(work.id, images);
+          paintWork(work);
+          state.needsDraw = true;
+        })
+        .catch(() => undefined);
+    };
+
+    const paintHandPlate = () => {
+      if (!viewport || !hand) return;
+      handPainting = paintHand(viewport, hand);
+      engine.upload("work", handPainting.canvas, true);
+    };
+
+    const paintContactPlate = () => {
+      if (!viewport || !terrain) return;
+      const contact = paintContact(viewport, terrain);
+      engine.upload("contact", contact.canvas, false);
+      placeHit(hitRefs.current.get("contact") ?? null, contact.hit);
     };
 
     const paintAll = () => {
-      if (!assets) return;
+      if (!portrait) return;
       viewport = readViewport(canvas, probe, isTouch);
       engine.resize(viewport.cols, viewport.rows);
-      engine.upload("name", paintHero(viewport, assets).canvas, false);
-      handPainting = paintHand(viewport, assets);
-      engine.upload("work", handPainting.canvas, true);
+      engine.upload("name", paintHero(viewport, portrait).canvas, false);
+      paintHandPlate();
       works.forEach(paintWork);
-      loadPictures();
-      const contact = paintContact(viewport, assets);
-      engine.upload("contact", contact.canvas, false);
-      placeHit(hitRefs.current.get("contact") ?? null, contact.hit);
+      paintContactPlate();
       setView(viewport);
     };
 
@@ -287,6 +297,7 @@ export function Theatre() {
       overscroll: 0,
       touched: false,
       liveAt: 0,
+      nearby: -1,
     };
 
     goToRef.current = (index) => {
@@ -401,6 +412,13 @@ export function Theatre() {
 
       const index = Math.min(acts.length - 2, Math.floor(state.progress));
       const within = state.progress - index;
+      // Nothing heavy starts until the intro has played.
+      if (state.intro === 1 && index !== state.nearby) {
+        state.nearby = index;
+        acts.forEach((act, at) => {
+          if (act.kind === "work" && at >= index - 1 && at <= index + 2) loadPictures(act.work);
+        });
+      }
       if (!deck && (index !== state.index || within < 0.003)) {
         state.index = index;
         state.origin = pointer.used
@@ -490,6 +508,15 @@ export function Theatre() {
           : state.dark < 0.5 && isPaperAct(acts[Math.round(state.progress)]);
       setTint(onPaper ? PAPER_COLOR : INK_COLOR);
 
+      if (!calm) {
+        for (const film of films.values()) {
+          const paint = film.scene.unpainted?.shift();
+          if (!paint) continue;
+          film.scene.plates.push(paint());
+          break;
+        }
+      }
+
       // Only scenes on stage run their films, and not behind a reveal.
       if (!calm && state.dark < 1) {
         for (const act of [fromAct, toAct]) {
@@ -544,10 +571,8 @@ export function Theatre() {
 
     const start = async () => {
       try {
-        const [portrait, hand, terrain] = await Promise.all([
-          loadImage("/portrait-hero-wide.png"),
-          loadImage("/manicule.svg"),
-          loadImage("/footer-terrain.webp"),
+        const [hero] = await Promise.all([
+          loadImage("/portrait-hero-wide.webp"),
           // A missing local fallback face rejects the whole load even when
           // the web font itself arrived, so print with whatever did load.
           document.fonts
@@ -559,10 +584,22 @@ export function Theatre() {
         ]);
         await document.fonts.ready;
         if (disposed) return;
-        assets = { portrait, hand, terrain };
+        portrait = hero;
         paintAll();
         setStage("live");
         frameRequest = requestAnimationFrame(tick);
+
+        // Only the first scene holds up the curtain.
+        const [handImage, terrainImage] = await Promise.all([
+          loadImage("/manicule.svg"),
+          loadImage("/footer-terrain.webp"),
+        ]);
+        if (disposed) return;
+        hand = handImage;
+        terrain = terrainImage;
+        paintHandPlate();
+        paintContactPlate();
+        state.needsDraw = true;
       } catch {
         if (!disposed) setStage("flat");
       }

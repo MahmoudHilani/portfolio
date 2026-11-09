@@ -40,6 +40,8 @@ export function Interpreter({
   useEffect(() => {
     const session = new MonkeySession();
     sessionRef.current = session;
+    // Downloads while the visitor reads, so the first Enter doesn't wait for it.
+    void session.start();
     // Touch screens wait for a tap, so the keyboard doesn't cover the reveal.
     if (!view.touch) inputRef.current?.focus({ preventScroll: true });
     return () => session.dispose();
@@ -67,7 +69,7 @@ export function Interpreter({
   }, [screen, caretOn, view, show]);
 
   const run = async (source: string) => {
-    if (!source.trim() || !sessionRef.current) return;
+    if (screen.name === "running" || !source.trim() || !sessionRef.current) return;
     historyRef.current.unshift(source);
     browseRef.current = -1;
     setScreen({ name: "running", source });

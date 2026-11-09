@@ -21,6 +21,8 @@ import {
 
 export type Scene = {
   plates: Painting[];
+  // Plates still to come. The stage paints these one per frame.
+  unpainted?: (() => Painting)[];
   interval: number;
   hit: Rect;
 };
@@ -115,20 +117,42 @@ function electrify(canvas: HTMLCanvasElement, context: Context, view: Viewport, 
   const { data } = printed;
   const dotW = view.width / canvas.width;
   const dotH = view.height / canvas.height;
-  for (let i = 0; i < data.length; i += 4) {
-    const luma = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
-    const blue = Math.max(0, (data[i + 2] - data[i]) / 255 - 0.3) * 4.5;
-    const arc = Math.min(1, blue + smooth(0.74, 0.94, luma));
-    const column = (i / 4) % canvas.width;
-    const row = Math.floor(i / 4 / canvas.width);
-    const u = (column * dotW - placed.x) / placed.drawnW;
-    const v = (row * dotH - placed.y) / placed.drawnH;
-    const reach = Math.hypot((u - JAK.x) / JAK.reachX, (v - JAK.y) / JAK.reachY);
-    // The grass around him is darker than he is, so it drops out with the rest.
-    const lit = smooth(0.36, 0.66, luma) * (1 - smooth(0.62, 1, reach));
-    data[i] = data[i + 1] = data[i + 2] = 255 * Math.max(arc, lit);
+  let i = 0;
+  for (let row = 0; row < canvas.height; row += 1) {
+    const v = ((row * dotH - placed.y) / placed.drawnH - JAK.y) / JAK.reachY;
+    for (let column = 0; column < canvas.width; column += 1, i += 4) {
+      const luma = (data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722) / 255;
+      const blue = Math.max(0, (data[i + 2] - data[i]) / 255 - 0.3) * 4.5;
+      const arc = Math.min(1, blue + smooth(0.74, 0.94, luma));
+      let lit = 0;
+      // The grass around him is darker than he is, so it drops out with the
+      // rest. Most of the frame is this dark, so it skips the distance too.
+      if (luma > 0.36) {
+        const u = ((column * dotW - placed.x) / placed.drawnW - JAK.x) / JAK.reachX;
+        const reach = Math.sqrt(u * u + v * v);
+        lit = smooth(0.36, 0.66, luma) * (1 - smooth(0.62, 1, reach));
+      }
+      data[i] = data[i + 1] = data[i + 2] = 255 * Math.max(arc, lit);
+    }
   }
   context.putImageData(printed, 0, 0);
+}
+
+// The first plate now, so the scene is never blank. A whole film painted at
+// once blocks the page for seconds on a phone.
+function film(
+  images: HTMLImageElement[],
+  interval: number,
+  view: Viewport,
+  paint: (image: HTMLImageElement) => Painting,
+): Scene {
+  const [first, ...others] = images;
+  return {
+    plates: [paint(first)],
+    unpainted: others.map((image) => () => paint(image)),
+    interval,
+    hit: hitAll(view),
+  };
 }
 
 // Only what burns survives: the lightning and the characters at its heart.
@@ -139,7 +163,7 @@ function footage(
   focusX: number,
 ): Scene {
   const { width: w, height: h } = view;
-  const plates = images.map((image) => {
+  return film(images, 166, view, (image) => {
     const { canvas, context } = surface(view, "#000");
     const title = layoutTitle(context, view, work.title);
     const zoom = view.portrait ? 1.3 : 1.7;
@@ -156,7 +180,6 @@ function footage(
     drawTitle(context, view, title, SOLID_WHITE);
     return { canvas, paper: false };
   });
-  return { plates, interval: 166, hit: hitAll(view) };
 }
 
 // The right-hand or full-height stage for a tall subject beside the type.
@@ -169,7 +192,7 @@ function tallSubject(view: Viewport, height: number) {
 
 function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scene {
   const h = view.height;
-  const plates = images.map((image) => {
+  return film(images, 640, view, (image) => {
     const { canvas, context } = surface(view, "#000");
     const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
     const room = view.portrait ? title.top + 30 : h;
@@ -180,12 +203,11 @@ function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scen
     drawTitle(context, view, title, SOLID_WHITE);
     return { canvas, paper: false };
   });
-  return { plates, interval: 640, hit: hitAll(view) };
 }
 
 function flipbook(view: Viewport, work: Work, images: HTMLImageElement[]): Scene {
   const { width: w, height: h } = view;
-  const plates = images.map((image) => {
+  return film(images, 760, view, (image) => {
     const { canvas, context } = surface(view, "#000");
     const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
     const scale = view.portrait
@@ -228,7 +250,6 @@ function flipbook(view: Viewport, work: Work, images: HTMLImageElement[]): Scene
     drawTitle(context, view, title, SOLID_WHITE);
     return { canvas, paper: false };
   });
-  return { plates, interval: 760, hit: hitAll(view) };
 }
 
 // One finding from the document at a time, as large as the page allows.

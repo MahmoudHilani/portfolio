@@ -29,12 +29,6 @@ export type HandPainting = Painting & {
   pivot: readonly [number, number];
 };
 
-export type Assets = {
-  portrait: HTMLImageElement;
-  hand: HTMLImageElement;
-  terrain: HTMLImageElement;
-};
-
 type Surface = {
   canvas: HTMLCanvasElement;
   context: CanvasRenderingContext2D;
@@ -176,7 +170,7 @@ function developPortrait(pixels: Uint8ClampedArray) {
   }
 }
 
-export function paintHero(view: Viewport, { portrait }: Assets): Painting {
+export function paintHero(view: Viewport, portrait: HTMLImageElement): Painting {
   const { canvas, context } = surface(view, "#000");
   const { width: w, height: h } = view;
 
@@ -272,7 +266,7 @@ function paintHandDown(view: Viewport, hand: HTMLImageElement): HandPainting {
   };
 }
 
-export function paintHand(view: Viewport, { hand }: Assets): HandPainting {
+export function paintHand(view: Viewport, hand: HTMLImageElement): HandPainting {
   const { canvas, context } = surface(view);
   const handW = Math.min(
     view.width - view.gutter * 2 - 64,
@@ -342,7 +336,7 @@ export function glowHeight(view: Viewport) {
   return Math.min(320, Math.max(150, view.width * 0.2));
 }
 
-export function paintContact(view: Viewport, { terrain }: Assets): Painting {
+export function paintContact(view: Viewport, terrain: HTMLImageElement): Painting {
   const { canvas, context } = surface(view, "#000");
   const { width: w, height: h, gutter } = view;
 

@@ -50,9 +50,8 @@ export function APITerminal() {
     term.open(terminalRef.current);
     fitAddon.fit();
 
-    window.addEventListener("resize", () => {
-      fitAddon.fit();
-    });
+    const fit = () => fitAddon.fit();
+    window.addEventListener("resize", fit);
 
     term.write("AWS EC2 is too expensive :( \r\n");
     // term.write("Connecting... \r\n");
@@ -86,7 +85,6 @@ export function APITerminal() {
       socket.onmessage = (event) => {
         try {
           const data = JSON.parse(event.data);
-          console.log("received websocket message: ", data);
 
           if ("error" in data) {
             term.write(`${data.error}\r\n$ `);
@@ -153,6 +151,8 @@ export function APITerminal() {
     });
 
     return () => {
+      window.removeEventListener("resize", fit);
+      socketRef.current?.close();
       term.dispose();
     };
   }, []);

@@ -21,7 +21,7 @@ export class MonkeySession {
   private settle: ((reply: WorkerReply) => void) | null = null;
   private nextId = 0;
 
-  private start() {
+  start() {
     if (this.ready) return this.ready;
     const worker = new Worker("/monkey/worker.js");
     this.worker = worker;

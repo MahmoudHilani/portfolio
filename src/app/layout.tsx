@@ -1,10 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
-import { Navbar } from "@/components/navbar";
-import { Suspense } from "react";
-import Loading from "./loading";
-import { Toaster } from "sonner";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://mahmoudhilani.com"),
@@ -104,11 +100,7 @@ export default function RootLayout({
             }).replace(/</g, "\\u003c"),
           }}
         />
-        <div>
-          <Suspense fallback={<Loading />}>{children}</Suspense>
-          <Navbar />
-          <Toaster />
-        </div>
+        <div>{children}</div>
       </body>
     </html>
   );
