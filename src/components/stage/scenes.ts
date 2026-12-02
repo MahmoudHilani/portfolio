@@ -1,7 +1,7 @@
 // One painter per project. Each scene is drawn from that project's own
 // material and may be a short film: a list of plates the stage flips through.
 
-import type { Art, ChartRow, Work } from "@/lib/works";
+import type { Art, Shot, Work } from "@/lib/works";
 import {
   ASCENT,
   DISPLAY_TYPE,
@@ -25,6 +25,8 @@ export type Scene = {
   unpainted?: (() => Painting)[];
   interval: number;
   hit: Rect;
+  // Redraws the scene for a moment in time, for scenes that move every frame.
+  live?: (now: number) => HTMLCanvasElement;
 };
 
 type Title = { lines: string[]; size: number; top: number; blockH: number };
@@ -34,9 +36,8 @@ const TITLE_LEADING = 0.96;
 const SOLID_WHITE = ["rgb(255,255,255)", "rgb(214,214,214)"] as const;
 
 export function imagesFor(art: Art) {
-  return art.kind === "footage" || art.kind === "flipbook" || art.kind === "specimens"
-    ? art.frames
-    : [];
+  if (art.kind === "flipbook") return art.shots.map((shot) => shot.src);
+  return art.kind === "footage" || art.kind === "specimens" ? art.frames : [];
 }
 
 function layoutTitle(
@@ -56,7 +57,7 @@ function layoutTitle(
     .reduce((best, next) => (next.size > best.size ? next : best));
   const blockH = lines.length * size * TITLE_LEADING;
   const band = Math.max(view.gutter, 24);
-  return { lines, size, blockH, top: view.height - view.hiddenBottom - band - blockH };
+  return { lines, size, blockH, top: view.height - band - blockH };
 }
 
 function drawTitle(
@@ -97,7 +98,7 @@ const hitAll = (view: Viewport): Rect => ({
   x: 0,
   y: 0,
   w: view.width,
-  h: view.height - view.hiddenBottom,
+  h: view.height,
 });
 
 type Placed = { x: number; y: number; drawnW: number; drawnH: number };
@@ -144,12 +145,12 @@ function film(
   images: HTMLImageElement[],
   interval: number,
   view: Viewport,
-  paint: (image: HTMLImageElement) => Painting,
+  paint: (image: HTMLImageElement, index: number) => Painting,
 ): Scene {
   const [first, ...others] = images;
   return {
-    plates: [paint(first)],
-    unpainted: others.map((image) => () => paint(image)),
+    plates: [paint(first, 0)],
+    unpainted: others.map((image, index) => () => paint(image, index + 1)),
     interval,
     hit: hitAll(view),
   };
@@ -182,41 +183,128 @@ function footage(
   });
 }
 
-// The right-hand or full-height stage for a tall subject beside the type.
-function tallSubject(view: Viewport, height: number) {
-  return {
-    size: height,
-    centreX: view.portrait ? view.width / 2 : view.width * 0.77,
-  };
-}
+// A repeatable scatter, so the slide looks the same on every visit.
+const scatter = (seed: number) => {
+  const value = Math.sin(seed * 127.1) * 43758.5453;
+  return value - Math.floor(value);
+};
 
+// The chromosomes float loose above the title, as on a slide before they are
+// sorted. Each drifts on its own slow loop and turns as it goes.
 function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scene {
-  const h = view.height;
-  return film(images, 640, view, (image) => {
-    const { canvas, context } = surface(view, "#000");
-    const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
-    const room = view.portrait ? title.top + 30 : h;
-    const { size, centreX } = tallSubject(view, room * (view.portrait ? 1.18 : 1.75));
-    context.imageSmoothingQuality = "high";
-    context.drawImage(image, centreX - size / 2, (room - size) / 2, size, size);
-    regrade(canvas, context, (luma) => Math.pow(luma, 0.85) * 1.08);
-    drawTitle(context, view, title, SOLID_WHITE);
-    return { canvas, paper: false };
+  const { width: w, height: h } = view;
+  // Redrawn every frame and never read back, so it stays on the GPU.
+  const canvas = document.createElement("canvas");
+  canvas.width = view.cols;
+  canvas.height = view.rows;
+  const context = canvas.getContext("2d")!;
+  context.scale(view.cols / w, view.rows / h);
+  const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
+  const type = surface(view);
+  drawTitle(type.context, view, title, SOLID_WHITE);
+
+  const sprites = images.map((image) => {
+    const sprite = document.createElement("canvas");
+    sprite.width = image.naturalWidth;
+    sprite.height = image.naturalHeight;
+    const spriteContext = sprite.getContext("2d", { willReadFrequently: true })!;
+    spriteContext.drawImage(image, 0, 0);
+    // Some scans carry a stray white row along an edge, which would trace
+    // the sprite's square as it turns.
+    spriteContext.strokeStyle = "#000";
+    spriteContext.lineWidth = 8;
+    spriteContext.strokeRect(0, 0, sprite.width, sprite.height);
+    regrade(sprite, spriteContext, (luma) => Math.pow(luma, 0.85) * 1.08);
+    return sprite;
   });
+
+  const columns = view.portrait ? 3 : 6;
+  const rows = Math.ceil(images.length / columns);
+  const base = view.portrait ? w * 0.42 : Math.min(w * 0.17, (title.top / rows) * 1.1);
+  // Centres keep half a chromosome clear of the title as they drift.
+  const roomTop = base * 0.2;
+  const cellW = w / columns;
+  const cellH = (title.top - base * 0.5 - roomTop) / rows;
+  const drifters = images.map((_, index) => {
+    const random = (salt: number) => scatter(index * 13 + salt);
+    return {
+      x: ((index % columns) + 0.5 + (random(1) - 0.5) * 0.5) * cellW,
+      y: roomTop + (Math.floor(index / columns) + 0.5 + (random(2) - 0.5) * 0.3) * cellH,
+      size: base * (0.75 + random(3) * 0.5),
+      reachX: cellW * (0.3 + random(4) * 0.15),
+      reachY: cellH * (0.2 + random(5) * 0.1),
+      speedX: 0.00012 + random(6) * 0.0001,
+      speedY: 0.00009 + random(7) * 0.0001,
+      phaseX: random(8) * Math.PI * 2,
+      phaseY: random(9) * Math.PI * 2,
+      angle: random(10) * Math.PI * 2,
+      turn: (random(11) - 0.5) * 0.0003,
+    };
+  });
+
+  const paint = (now: number) => {
+    context.globalCompositeOperation = "source-over";
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, w, h);
+    // Each sprite's black surround must not cover a neighbour it drifts over.
+    context.globalCompositeOperation = "lighten";
+    drifters.forEach((drifter, index) => {
+      context.save();
+      context.translate(
+        drifter.x + Math.sin(now * drifter.speedX + drifter.phaseX) * drifter.reachX,
+        drifter.y + Math.sin(now * drifter.speedY + drifter.phaseY) * drifter.reachY,
+      );
+      context.rotate(drifter.angle + now * drifter.turn);
+      context.drawImage(sprites[index], -drifter.size / 2, -drifter.size / 2, drifter.size, drifter.size);
+      context.restore();
+    });
+    context.globalCompositeOperation = "source-over";
+    context.drawImage(type.canvas, 0, 0, w, h);
+    return canvas;
+  };
+  paint(0);
+
+  return { plates: [{ canvas, paper: false }], interval: 0, hit: hitAll(view), live: paint };
 }
 
-function flipbook(view: Viewport, work: Work, images: HTMLImageElement[]): Scene {
+// The runner stays pinned in one spot while the level changes around him.
+// Every shot shares one scale, large enough that each still covers the stage
+// once pinned, and one window, so the frame's edges hold still too.
+function flipbook(view: Viewport, work: Work, shots: Shot[], images: HTMLImageElement[]): Scene {
   const { width: w, height: h } = view;
-  return film(images, 760, view, (image) => {
+  const pinX = view.portrait ? w / 2 : w * 0.77;
+  const pinY = h * 0.4;
+  const scale = Math.max(
+    ...shots.map(({ runner: [x, y], hud = 0 }, index) => {
+      const { naturalWidth, naturalHeight } = images[index];
+      return Math.max(
+        pinY / (y - hud),
+        (h - pinY) / (naturalHeight - y),
+        view.portrait ? Math.max(pinX / x, (w - pinX) / (naturalWidth - x)) : 0,
+      );
+    }),
+  );
+  // Whole dots inside every shot: a dot half over an edge blends the sky
+  // with black, misses the key and prints as a hairline border.
+  const dot = w / view.cols;
+  const left = Math.ceil(Math.max(...shots.map(({ runner: [x] }) => pinX - x * scale)) / dot) * dot;
+  const right =
+    Math.floor(
+      Math.min(...shots.map(({ runner: [x] }, index) => pinX + (images[index].naturalWidth - x) * scale)) / dot,
+    ) * dot;
+
+  return film(images, 760, view, (image, index) => {
     const { canvas, context } = surface(view, "#000");
     const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
-    const scale = view.portrait
-      ? Math.max(w / image.naturalWidth, h / image.naturalHeight)
-      : (h * 1.04) / image.naturalHeight;
-    const drawnW = image.naturalWidth * scale;
-    const drawnH = image.naturalHeight * scale;
-    const centreX = view.portrait ? w / 2 : w * 0.77;
-    context.drawImage(image, centreX - drawnW / 2, (h - drawnH) / 2, drawnW, drawnH);
+    const { runner: [x, y], hud = 0 } = shots[index];
+    const top = pinY - y * scale;
+    context.save();
+    context.beginPath();
+    const clipTop = Math.ceil((top + hud * scale) / dot) * dot;
+    context.rect(left, clipTop, right - left, h - clipTop);
+    context.clip();
+    context.drawImage(image, pinX - x * scale, top, image.naturalWidth * scale, image.naturalHeight * scale);
+    context.restore();
 
     const printed = context.getImageData(0, 0, canvas.width, canvas.height);
     const sky = findSky(printed.data);
@@ -234,10 +322,9 @@ function flipbook(view: Viewport, work: Work, images: HTMLImageElement[]): Scene
     context.putImageData(printed, 0, 0);
 
     if (!view.portrait) {
-      // Feathers the frame's vertical edges into the stage.
-      const left = centreX - drawnW / 2;
-      const feather = drawnW * 0.14;
-      for (const [from, to] of [[left, left + feather], [left + drawnW, left + drawnW - feather]]) {
+      // Feathers the window's vertical edges into the stage.
+      const feather = (right - left) * 0.14;
+      for (const [from, to] of [[left, left + feather], [right, right - feather]]) {
         const fade = context.createLinearGradient(from, 0, to, 0);
         fade.addColorStop(0, "rgba(0,0,0,1)");
         fade.addColorStop(1, "rgba(0,0,0,0)");
@@ -252,66 +339,94 @@ function flipbook(view: Viewport, work: Work, images: HTMLImageElement[]): Scene
   });
 }
 
-// One finding from the document at a time, as large as the page allows.
-// Small body text cannot survive the dot screen.
-function passage(view: Viewport, work: Work, excerpts: string[]): Scene {
-  const probe = surface(view, "#fff");
+// Lucide's outlines, drawn on their 24 unit grid.
+const ICONS = {
+  paperclip: [
+    "M13.234 20.252 21 12.3",
+    "m16 6-8.414 8.586a2 2 0 0 0 0 2.828 2 2 0 0 0 2.828 0l8.414-8.586a4 4 0 0 0 0-5.656 4 4 0 0 0-5.656 0l-8.415 8.585a6 6 0 1 0 8.486 8.486",
+  ],
+  mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
+  arrowUp: ["m5 12 7-7 7 7", "M12 19V5"],
+};
+
+function drawIcon(context: Context, paths: string[], x: number, y: number, size: number, color: string) {
+  context.save();
+  context.translate(x, y);
+  context.scale(size / 24, size / 24);
+  context.lineWidth = 2.8;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = color;
+  for (const path of paths) context.stroke(new Path2D(path));
+  context.restore();
+}
+
+// The assistant's empty chat, waiting for a question. Flat mid-grey prints as
+// one solid level, so the quiet parts stay crisp instead of breaking into dots.
+function chat(view: Viewport, work: Work): Scene {
+  const probe = surface(view, "#000");
   const title = layoutTitle(probe.context, view, work.title);
   const band = Math.max(view.gutter, 24);
-  const type = { weight: 600, track: -0.03 };
-  const roomW = view.width - view.gutter * 2;
-  const roomH = title.top - band - 30;
-  const leading = 1.04;
-  const spaceEm = 0.25;
+  const roomH = title.top - band * 2;
+  const grey = "rgb(128,128,128)";
+  const headingType = { weight: 600, track: -0.03 };
+  const hintType = { weight: 600, track: -0.01 };
 
-  const plates = excerpts.map((excerpt) => {
-    const words = excerpt.split(" ").map((word) => ({
-      word,
-      em: widthInEms(probe.context, view, word, type),
-    }));
-    const widest = Math.max(...words.map(({ em }) => em));
+  const layout = (cardW: number) => {
+    const pad = cardW * (view.portrait ? 0.07 : 0.055);
+    const heading = cardW * (view.portrait ? 0.11 : 0.075);
+    const hint = Math.max(view.compact ? 18 : 26, cardW * 0.036);
+    const icon = Math.max(26, hint * 1.35);
+    const send = icon * 1.7;
+    const composerH = pad * 0.8 + hint + pad * 1.1 + send + pad * 0.5;
+    const cardH = pad + heading * 0.9 + pad * 0.9 + composerH + pad * 0.6;
+    return { cardW, pad, heading, hint, icon, send, composerH, cardH };
+  };
+  let card = layout(Math.min(view.width - view.gutter * 2, view.portrait ? Infinity : view.width * 0.56));
+  if (card.cardH > roomH) card = layout((card.cardW * roomH) / card.cardH);
+  const { cardW, pad, heading, hint, icon, send, composerH, cardH } = card;
+  const x = (view.width - cardW) / 2;
+  const y = band + (roomH - cardH) / 2;
+  const inset = pad * 0.6;
+  const composerX = x + inset;
+  const composerY = y + pad + heading * 0.9 + pad * 0.9;
+  const composerW = cardW - inset * 2;
+  const textX = composerX + pad * 0.6;
+  const hintTop = composerY + pad * 0.8;
+  const iconsY = composerY + composerH - pad * 0.5 - send / 2;
 
-    const wrap = (size: number) => {
-      const placed: { word: string; x: number; line: number }[] = [];
-      let x = 0;
-      let line = 0;
-      words.forEach(({ word, em }) => {
-        if (x > 0 && x + em * size > roomW) {
-          x = 0;
-          line += 1;
-        }
-        placed.push({ word, x, line });
-        x += (em + spaceEm) * size;
-      });
-      return { placed, lines: line + 1 };
-    };
+  const plate = (caret: boolean) => {
+    const { canvas, context } = surface(view, "#000");
+    context.fillStyle = "rgb(44,44,44)";
+    context.beginPath();
+    context.roundRect(x, y, cardW, cardH, pad * 1.1);
+    context.fill();
+    drawLine(context, view, "How can I help?", x + pad, y + pad + heading * ASCENT, heading, headingType, SOLID_WHITE);
 
-    let low = 12;
-    let high = Math.min(roomW / widest, view.height * 0.2);
-    for (let step = 0; step < 18; step += 1) {
-      const size = (low + high) / 2;
-      if (wrap(size).lines * size * leading <= roomH) low = size;
-      else high = size;
+    context.fillStyle = "#000";
+    context.beginPath();
+    context.roundRect(composerX, composerY, composerW, composerH, pad * 0.7);
+    context.fill();
+    const caretW = Math.max(2, hint * 0.09);
+    if (caret) {
+      context.fillStyle = "#fff";
+      context.fillRect(textX, hintTop - hint * 0.08, caretW, hint * 1.16);
     }
-    const size = low;
+    drawLine(context, view, "Ask about your documents", textX + caretW * 3, hintTop + hint * ASCENT, hint, hintType, [grey, grey]);
 
-    const { canvas, context } = surface(view, "#fff");
-    wrap(size).placed.forEach(({ word, x, line }) => {
-      drawLine(
-        context,
-        view,
-        word,
-        view.gutter + x,
-        band + line * size * leading + size * ASCENT,
-        size,
-        type,
-        ["rgb(0,0,0)", "rgb(0,0,0)"],
-      );
-    });
-    drawTitle(context, view, title, PRINTED_TONES);
-    return { canvas, paper: true };
-  });
-  return { plates, interval: 2400, hit: hitAll(view) };
+    drawIcon(context, ICONS.paperclip, textX - icon * 0.1, iconsY - icon / 2, icon, grey);
+    drawIcon(context, ICONS.mic, textX + icon * 1.4, iconsY - icon / 2, icon, grey);
+    const sendX = composerX + composerW - pad * 0.5 - send / 2;
+    context.fillStyle = "#fff";
+    context.beginPath();
+    context.arc(sendX, iconsY, send / 2, 0, Math.PI * 2);
+    context.fill();
+    drawIcon(context, ICONS.arrowUp, sendX - icon * 0.45, iconsY - icon * 0.45, icon * 0.9, "#000");
+
+    drawTitle(context, view, title, SOLID_WHITE);
+    return { canvas, paper: false };
+  };
+  return { plates: [plate(true), plate(false)], interval: 530, hit: hitAll(view) };
 }
 
 function calendar(
@@ -508,9 +623,9 @@ export function paintScene(
     case "specimens":
       return specimens(view, work, images);
     case "flipbook":
-      return flipbook(view, work, images);
-    case "passage":
-      return passage(view, work, art.excerpts);
+      return flipbook(view, work, art.shots, images);
+    case "chat":
+      return chat(view, work);
     case "calendar":
       return calendar(view, work, art.year, art.month, art.events);
     case "tree":
@@ -526,29 +641,4 @@ export function paintWaiting(view: Viewport, work: Work): Scene {
   const title = layoutTitle(context, view, work.title);
   drawTitle(context, view, title, LIT_TONES);
   return { plates: [{ canvas, paper: false }], interval: 0, hit: hitAll(view) };
-}
-
-// A table from the paper, drawn from zero so the bars stay honest.
-export function paintChart(view: Viewport, rows: ChartRow[]): Painting {
-  const { canvas, context } = surface(view, "#000");
-  const band = 74;
-  const bottom = view.height - view.hiddenBottom - (view.portrait ? 160 : 112);
-  const rowH = (bottom - band) / rows.length;
-  const usable = view.width - view.gutter * 2;
-  const labelSize = Math.min(view.portrait ? 27 : 36, rowH * 0.3);
-  const figureSize = labelSize * 1.4;
-  const max = Math.max(...rows.map((row) => row.value));
-  const solid = ["rgb(255,255,255)", "rgb(255,255,255)"] as const;
-
-  rows.forEach(({ label, value, shown }, index) => {
-    const y = band + index * rowH;
-    const barH = rowH * 0.18;
-    drawLine(context, view, label, view.gutter, y + figureSize, labelSize, { weight: 600, track: -0.02 }, solid);
-    const figureW = widthInEms(context, view, shown, DISPLAY_TYPE) * figureSize;
-    drawLine(context, view, shown, view.width - view.gutter - figureW, y + figureSize, figureSize, DISPLAY_TYPE, solid);
-    context.fillStyle = value === max ? "#fff" : "rgb(128,128,128)";
-    context.fillRect(view.gutter, y + figureSize + rowH * 0.1, (usable * value) / max, barH);
-  });
-
-  return { canvas, paper: false };
 }

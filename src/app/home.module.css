@@ -18,48 +18,24 @@
   background: #11110f;
 }
 
-/* One scene per screen: a scroll that ends near a scene settles on it. */
-:global(html):has(.theatre) {
-  scroll-snap-type: y proximity;
-}
-
-/* Runs under the browser's collapsible toolbars, so no gap opens when they
-   hide. */
-.stage {
-  position: fixed;
-  inset: 0;
-  height: 100lvh;
-  background: var(--ink);
-}
-
-.stage canvas {
-  display: block;
-  width: 100%;
-  height: 100%;
-  image-rendering: pixelated;
-}
-
-.track {
-  position: relative;
-}
-
-.probe {
-  position: absolute;
-  top: 0;
-  width: 1px;
-  height: 100svh;
-  visibility: hidden;
-}
-
 .act {
   position: relative;
   height: 100svh;
-  scroll-snap-align: start;
+  overflow: hidden;
+}
+
+/* Each scene is printed at one texel per dot and scaled up without blur. */
+.scene {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: block;
+  image-rendering: pixelated;
 }
 
 /* The printed stage carries the words; the markup stays for keyboards, screen
    readers and search. */
-.theatre:not([data-stage="flat"]) .act > :not(h2):not(.hit) {
+.theatre:not([data-stage="flat"]) .act > :not(h2, .hit, .scene, .credits) {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -75,48 +51,21 @@
 }
 
 .hit:focus-visible,
-.credits a:focus-visible,
-.reveal a:focus-visible,
-.reveal button:focus-visible {
+.credits a:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 4px;
 }
 
-.credits,
-.caption,
-.reveal {
+.credits {
   mix-blend-mode: difference;
   color: #eee;
-}
-
-.theatre[data-open] .caption {
-  opacity: 0;
-  pointer-events: none;
-}
-
-@keyframes cue {
-  from { opacity: 0; }
-}
-
-.caption {
-  position: fixed;
-  z-index: 3;
-  top: 0;
-  left: 0;
-  width: min-content;
-  pointer-events: none;
-}
-
-.credits {
-  position: fixed;
-  z-index: 4;
+  position: absolute;
   right: var(--gutter);
   bottom: calc(var(--glow) + 14px);
   left: var(--gutter);
   display: flex;
   justify-content: space-between;
   gap: 8px 26px;
-  animation: cue 900ms ease 300ms both;
 }
 
 .credits nav {
@@ -129,172 +78,9 @@
   margin-block: -6px;
 }
 
-.reveal {
-  position: fixed;
-  z-index: 5;
-  inset: 0;
-  height: 100svh;
-  animation: cue 500ms ease 950ms both;
-}
-
-.close {
-  position: absolute;
-  top: var(--gutter);
-  right: var(--gutter);
-  padding: 6px;
-  margin: -6px;
-  cursor: pointer;
-}
-
-.beatCaption {
-  position: absolute;
-  top: var(--gutter);
-  left: var(--gutter);
-  display: flex;
-  max-width: calc(100vw - var(--gutter) * 2 - 60px);
-  gap: 14px;
-}
-
-.beatCaption span {
-  flex: none;
-}
-
-.note {
-  position: absolute;
-  bottom: var(--gutter);
-  left: var(--gutter);
-  width: min(380px, calc(100vw - var(--gutter) * 2 - 104px));
-}
-
-.action {
-  position: absolute;
-  right: var(--gutter);
-  bottom: var(--gutter);
-  padding: 6px;
-  margin: -6px;
-  white-space: nowrap;
-}
-
-.close:hover,
-.action:hover,
-.credits a:hover,
-.examples button:hover {
+.credits a:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-
-.typed {
-  position: absolute;
-  top: 12%;
-  right: 0;
-  bottom: 22%;
-  left: 0;
-  cursor: text;
-}
-
-.typed input {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 48px;
-  border: 0;
-  background: transparent;
-  color: transparent;
-  caret-color: transparent;
-  font-size: 16px;
-  outline: 0;
-  opacity: 0;
-  cursor: text;
-}
-
-.examples {
-  position: absolute;
-  top: var(--gutter);
-  left: var(--gutter);
-  display: flex;
-  max-width: calc(100vw - var(--gutter) * 2 - 60px);
-  flex-wrap: wrap;
-  gap: 4px 22px;
-}
-
-.examples button {
-  padding: 6px 0;
-  margin: -6px 0;
-  cursor: pointer;
-  text-align: left;
-}
-
-.outcome {
-  position: absolute;
-  bottom: calc(var(--gutter) + 88px);
-  left: var(--gutter);
-  width: min(380px, calc(100vw - var(--gutter) * 2));
-}
-
-.visuallyHidden {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-}
-
-/* Touch screens page through scenes under the finger; nothing scrolls. */
-:global(html):has(.theatre[data-deck]) {
-  overflow: hidden;
-  overscroll-behavior: none;
-  scroll-snap-type: none;
-}
-
-:global(body):has(.theatre[data-deck]) {
-  overflow: hidden;
-  overscroll-behavior: none;
-}
-
-.theatre[data-deck] {
-  height: 100dvh;
-  overflow: hidden;
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-}
-
-.theatre[data-deck] .stage {
-  height: 100dvh;
-}
-
-.theatre[data-deck] .track {
-  position: fixed;
-  inset: 0;
-}
-
-.theatre[data-deck] .act {
-  position: absolute;
-  inset: 0;
-  height: 100dvh;
-  pointer-events: none;
-  scroll-snap-align: none;
-}
-
-.theatre[data-deck] .act[data-on] .hit {
-  pointer-events: auto;
-}
-
-.theatre[data-deck] .reveal {
-  height: 100dvh;
-}
-
-/* Opening a reveal moves focus here for assistive tech; a tap needs no ring. */
-.theatre[data-deck] .close:focus-visible {
-  outline: 0;
-}
-
-.theatre[data-deck] .typed input {
-  user-select: text;
-  -webkit-user-select: text;
 }
 
 /* Without WebGL the same content is set as plain type. */
@@ -318,8 +104,7 @@
   text-align: left;
 }
 
-.theatre[data-stage="flat"] .stage,
-.theatre[data-stage="flat"] .caption {
+.theatre[data-stage="flat"] .scene {
   display: none;
 }
 
@@ -330,15 +115,6 @@
     flex-direction: column;
   }
 
-  .note {
-    bottom: calc(var(--gutter) + 26px);
-    width: calc(100vw - var(--gutter) * 2);
-  }
-
-  .action {
-    left: var(--gutter);
-    right: auto;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

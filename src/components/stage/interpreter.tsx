@@ -1,129 +1,119 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import styles from "@/app/home.module.css";
-import { MonkeySession } from "./monkey";
-import {
-  paintResult,
-  paintTyping,
-  type Painting,
-  type Viewport,
-} from "./painters";
+import { MonkeySession, type MonkeyResult } from "./monkey";
+import styles from "./sheet.module.css";
 
-type Screen =
-  | { name: "typing"; source: string }
-  | { name: "running"; source: string }
-  | { name: "result"; headline: string; detail: string };
+type Entry = { id: number; source: string; result: MonkeyResult | null };
 
 const EXAMPLES = [
   "19 + 23",
   "let double = fn(x) { x * 2 }; double(21)",
   'len("monkey") * 7',
+  "push([1, 2], 3)",
 ];
 
-const CARET_MS = 520;
-
-export function Interpreter({
-  view,
-  show,
-}: {
-  view: Viewport;
-  show: (painting: Painting, transition: "cut" | "wave") => void;
-}) {
-  const [screen, setScreen] = useState<Screen>({ name: "typing", source: "" });
-  const [caretOn, setCaretOn] = useState(true);
+export function Interpreter() {
+  const [entries, setEntries] = useState<Entry[]>([]);
+  const [source, setSource] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const logRef = useRef<HTMLOListElement>(null);
   const sessionRef = useRef<MonkeySession | null>(null);
-  const historyRef = useRef<string[]>([]);
-  const browseRef = useRef(-1);
+  const nextId = useRef(0);
+  const browsing = useRef(-1);
 
   useEffect(() => {
     const session = new MonkeySession();
     sessionRef.current = session;
     // Downloads while the visitor reads, so the first Enter doesn't wait for it.
     void session.start();
-    // Touch screens wait for a tap, so the keyboard doesn't cover the reveal.
-    if (!view.touch) inputRef.current?.focus({ preventScroll: true });
+    // Touch screens wait for a tap, so the keyboard doesn't cover the sheet.
+    if (!window.matchMedia("(hover: none) and (pointer: coarse)").matches) {
+      inputRef.current?.focus({ preventScroll: true });
+    }
     return () => session.dispose();
   }, []);
 
-  const typing = screen.name === "typing";
   useEffect(() => {
-    if (!typing) return;
-    const blink = window.setInterval(
-      () => setCaretOn((on) => !on),
-      CARET_MS,
-    );
-    return () => window.clearInterval(blink);
-  }, [typing]);
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [entries]);
 
-  useEffect(() => {
-    if (screen.name === "result") {
-      show(paintResult(view, screen.headline), "wave");
-    } else {
-      show(
-        paintTyping(view, screen.source, screen.name === "typing" && caretOn),
-        "cut",
-      );
-    }
-  }, [screen, caretOn, view, show]);
+  const running = entries.at(-1)?.result === null;
 
-  const run = async (source: string) => {
-    if (screen.name === "running" || !source.trim() || !sessionRef.current) return;
-    historyRef.current.unshift(source);
-    browseRef.current = -1;
-    setScreen({ name: "running", source });
-    if (inputRef.current) inputRef.current.value = "";
-
-    const result = await sessionRef.current.run(source);
-    const stdout = result.printed ? `Printed ${result.printed}. ` : "";
-    if (result.kind === "value") {
-      setScreen({ name: "result", headline: result.text, detail: stdout });
-    } else if (result.kind === "empty") {
-      setScreen({ name: "result", headline: "Noted.", detail: stdout });
-    } else if (result.kind === "error") {
-      setScreen({ name: "result", headline: "Error.", detail: stdout + result.text });
-    } else {
-      setScreen({ name: "result", headline: "Stopped.", detail: result.text });
-    }
-    // The keyboard gets out of the way of the result on touch screens.
-    if (view.touch) inputRef.current?.blur();
-    else inputRef.current?.focus({ preventScroll: true });
+  const run = async (code: string) => {
+    const session = sessionRef.current;
+    if (running || !code.trim() || !session) return;
+    const id = nextId.current++;
+    setEntries((all) => [...all, { id, source: code, result: null }]);
+    setSource("");
+    browsing.current = -1;
+    const result = await session.run(code);
+    setEntries((all) => all.map((entry) => (entry.id === id ? { ...entry, result } : entry)));
   };
 
   const browse = (step: 1 | -1) => {
-    const history = historyRef.current;
-    const next = Math.min(history.length - 1, Math.max(-1, browseRef.current + step));
-    browseRef.current = next;
-    const source = next < 0 ? "" : history[next];
-    if (inputRef.current) inputRef.current.value = source;
-    setCaretOn(true);
-    setScreen({ name: "typing", source });
+    const history = entries.map((entry) => entry.source).reverse();
+    const next = Math.min(history.length - 1, Math.max(-1, browsing.current + step));
+    browsing.current = next;
+    setSource(next < 0 ? "" : history[next]);
   };
 
   return (
-    <>
-      <form
-        className={styles.typed}
-        onClick={() => inputRef.current?.focus({ preventScroll: true })}
-        onSubmit={(event) => {
-          event.preventDefault();
-          void run(inputRef.current?.value ?? "");
+    <div className={styles.repl}>
+      <div className={styles.examples}>
+        <span>Try</span>
+        {EXAMPLES.map((example) => (
+          <button
+            key={example}
+            type="button"
+            onClick={() => {
+              void run(example);
+              inputRef.current?.focus({ preventScroll: true });
+            }}
+            disabled={running}
+          >
+            {example}
+          </button>
+        ))}
+      </div>
+
+      <ol
+        ref={logRef}
+        className={styles.log}
+        aria-live="polite"
+        onClick={() => {
+          if (!window.getSelection()?.toString()) inputRef.current?.focus({ preventScroll: true });
         }}
       >
+        {entries.length === 0 && (
+          <li className={styles.hint}>
+            Monkey has integers, strings, arrays, hashes and first-class functions.
+            Type an expression and press Enter.
+          </li>
+        )}
+        {entries.map((entry) => (
+          <li key={entry.id}>
+            <p className={styles.ran}>
+              <span aria-hidden="true">›</span> {entry.source}
+            </p>
+            <Outcome result={entry.result} />
+          </li>
+        ))}
+      </ol>
+
+      <form
+        className={styles.prompt}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(source);
+        }}
+      >
+        <span aria-hidden="true">›</span>
         <input
           ref={inputRef}
-          aria-label="Monkey source code. Press Enter to run it."
-          autoCapitalize="off"
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          readOnly={screen.name === "running"}
-          onChange={(event) => {
-            setCaretOn(true);
-            setScreen({ name: "typing", source: event.currentTarget.value });
-          }}
+          value={source}
+          onChange={(event) => setSource(event.currentTarget.value)}
           onKeyDown={(event) => {
             if (event.key === "ArrowUp") {
               event.preventDefault();
@@ -133,42 +123,33 @@ export function Interpreter({
               browse(-1);
             }
           }}
-          onFocus={() => {
-            if (view.touch && screen.name === "result") {
-              setCaretOn(true);
-              setScreen({ name: "typing", source: "" });
-            }
-          }}
-          onBlur={(event) => {
-            if (!view.touch && !event.relatedTarget) {
-              event.currentTarget.focus({ preventScroll: true });
-            }
-          }}
+          placeholder="let x = 5; x * 2"
+          aria-label="Monkey source code"
+          autoCapitalize="off"
+          autoComplete="off"
+          autoCorrect="off"
+          spellCheck={false}
+          enterKeyHint="go"
         />
+        <button type="submit" disabled={running || !source.trim()}>
+          Run
+        </button>
       </form>
+    </div>
+  );
+}
 
-      <div className={styles.examples}>
-        {EXAMPLES.map((example) => (
-          <button key={example} type="button" onClick={() => void run(example)}>
-            {example}
-          </button>
-        ))}
-      </div>
-
-      {/* The headline is printed on the stage; only extra detail needs to be
-          visible here, but screen readers get all of it. */}
-      <p
-        className={
-          screen.name === "result" && screen.detail
-            ? styles.outcome
-            : styles.visuallyHidden
-        }
-        role="status"
-      >
-        {screen.name === "running" && "Running."}
-        {screen.name === "result" &&
-          (screen.detail || screen.headline)}
-      </p>
+function Outcome({ result }: { result: MonkeyResult | null }) {
+  if (!result) return <p className={styles.quiet}>Running…</p>;
+  const failed = result.kind === "error" || result.kind === "stopped";
+  return (
+    <>
+      {result.printed && <pre className={styles.printed}>{result.printed}</pre>}
+      {result.text ? (
+        <p className={failed ? styles.failed : styles.value}>{result.text}</p>
+      ) : (
+        !result.printed && <p className={styles.quiet}>No value.</p>
+      )}
     </>
   );
 }

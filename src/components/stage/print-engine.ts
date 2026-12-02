@@ -1,6 +1,5 @@
 // The whole site is printed by this one shader. Scenes are low-resolution tone
-// images, one texel per printed dot; everything that moves is a change of
-// which tones get pushed through the same ordered dither.
+// images, one texel per printed dot, pushed through the same ordered dither.
 
 export const DOT_CSS_PIXELS = 2;
 
@@ -38,11 +37,10 @@ void main() { gl_Position = vec4(corner, 0., 1.); }`;
 const FRAGMENT = `#version 300 es
 precision highp float;
 
-uniform sampler2D uFrom, uTo, uReveal, uRevealPrev;
-uniform vec2 uCells, uOrigin, uDarkOrigin, uSwapOrigin, uPivot;
+uniform sampler2D uPlate;
+uniform vec2 uCells;
 uniform vec3 uLight;
-uniform float uMix, uIntro, uDark, uLit, uSwap, uPhase, uTurnFrom, uTurnTo;
-uniform float uPaperFrom, uPaperTo, uPaperReveal, uPaperRevealPrev, uRadius, uLens, uShiftFrom, uShiftTo;
+uniform float uIntro, uLens, uPhase;
 uniform vec3 uInk, uPaper;
 out vec4 outColor;
 
@@ -68,49 +66,17 @@ float front(vec2 uv, vec2 origin, float progress, float aspect) {
   return smoothstep(0., 1., clamp((progress * (1. + soft) - distanceAlong) / soft, 0., 1.));
 }
 
-vec3 turned(sampler2D tone, vec2 uv, float angle, float aspect) {
-  if (angle == 0.) return texture(tone, uv).rgb;
-  vec2 stretch = vec2(aspect, 1.);
-  vec2 q = (uv - uPivot) * stretch;
-  float c = cos(angle), s = sin(angle);
-  q = vec2(c * q.x + s * q.y, -s * q.x + c * q.y);
-  return texture(tone, q / stretch + uPivot).rgb;
-}
-
 void main() {
   vec2 uv = vec2(gl_FragCoord.x, uCells.y - gl_FragCoord.y) / uCells;
   float aspect = uCells.x / uCells.y;
-  vec2 stretch = vec2(aspect, 1.);
 
-  vec2 toLight = (uv - uLight.xy) * stretch;
-  float spot = exp(-dot(toLight, toLight) / (uRadius * uRadius)) * uLight.z;
-  vec2 pinched = uv - (uv - uLight.xy) * spot * uLens;
-
-  float t = front(uv, uOrigin, uMix, aspect);
-  vec3 tone = mix(
-    turned(uFrom, pinched + vec2(0., uShiftFrom), uTurnFrom, aspect),
-    turned(uTo, pinched + vec2(0., uShiftTo), uTurnTo, aspect),
-    t
-  );
-  float paper = mix(uPaperFrom, uPaperTo, t);
-
-  // The moving front is lit from behind as it passes.
-  float rim = 4. * t * (1. - t);
-  tone += rim * (paper > .5 ? -.2 : .24);
-
+  vec2 toLight = (uv - uLight.xy) * vec2(aspect, 1.);
+  float spot = exp(-dot(toLight, toLight) / .04) * uLight.z;
+  vec3 tone = texture(uPlate, uv - (uv - uLight.xy) * spot * uLens).rgb;
   tone *= front(uv, vec2(.5, .42), uIntro, aspect);
-  float dark = front(uv, uDarkOrigin, uDark, aspect);
-  tone *= 1. - dark;
-  paper *= 1. - dark;
 
-  float swap = front(uv, uSwapOrigin, uSwap, aspect);
-  float lit = front(uv, vec2(.5), uLit, aspect);
-  tone += mix(texture(uRevealPrev, uv).rgb, texture(uReveal, uv).rgb, swap) * lit;
-  paper = max(paper, mix(uPaperRevealPrev, uPaperReveal, swap) * lit);
-
-  // The light lifts what is already on the dark stage. Paper stays blank.
-  float luminance = dot(tone, vec3(.2126, .7152, .0722));
-  if (paper <= .5) tone += spot * .3 * luminance;
+  // The light lifts what is already on the dark stage.
+  tone += spot * .3 * dot(tone, vec3(.2126, .7152, .0722));
 
   uvec2 cell = uvec2(gl_FragCoord.xy);
   float threshold = (float(BAYER[(cell.y % 8u) * 8u + cell.x % 8u]) + .5) / 64.;
@@ -129,38 +95,22 @@ void main() {
   outColor = vec4(uInk + (uPaper - uInk) * level, 1.);
 }`;
 
-export type Frame = {
-  from: string;
-  to: string;
-  mix: number;
-  origin: readonly [number, number];
+type Frame = {
+  plate: string;
   intro: number;
-  dark: number;
-  darkOrigin: readonly [number, number];
-  lit: number;
-  reveal: string;
-  revealPrev: string;
-  swap: number;
-  swapOrigin: readonly [number, number];
+  // x and y in the scene, then strength.
   light: readonly [number, number, number];
-  radius: number;
   lens: number;
   phase: number;
-  turnFrom: number;
-  turnTo: number;
-  shiftFrom: number;
-  shiftTo: number;
-  pivot: readonly [number, number];
 };
-
-type Plate = { texture: WebGLTexture; paper: boolean };
 
 export class PrintEngine {
   private readonly gl: WebGL2RenderingContext;
-  private readonly plates = new Map<string, Plate>();
+  private readonly textures = new Map<string, WebGLTexture>();
   private readonly uniforms = new Map<string, WebGLUniformLocation | null>();
 
-  static create(canvas: HTMLCanvasElement) {
+  // Prints into `canvas`, or offscreen for scenes that copy the result.
+  static create(canvas = document.createElement("canvas")) {
     const gl = canvas.getContext("webgl2", {
       alpha: false,
       antialias: false,
@@ -210,13 +160,7 @@ export class PrintEngine {
 
     gl.uniform3fv(this.at("uInk"), INK);
     gl.uniform3fv(this.at("uPaper"), PAPER);
-    ["uFrom", "uTo", "uReveal", "uRevealPrev"].forEach((name, unit) =>
-      gl.uniform1i(this.at(name), unit),
-    );
-
-    const black = document.createElement("canvas");
-    black.width = black.height = 1;
-    this.upload("black", black, false);
+    gl.uniform1i(this.at("uPlate"), 0);
   }
 
   private at(name: string) {
@@ -231,9 +175,9 @@ export class PrintEngine {
     gl.uniform2f(this.at("uCells"), cols, rows);
   }
 
-  upload(key: string, source: HTMLCanvasElement, paper: boolean) {
+  upload(key: string, source: HTMLCanvasElement) {
     const { gl } = this;
-    const texture = this.plates.get(key)?.texture ?? gl.createTexture();
+    const texture = this.textures.get(key) ?? gl.createTexture();
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
@@ -241,43 +185,25 @@ export class PrintEngine {
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.plates.set(key, { texture, paper });
+    this.textures.set(key, texture);
+  }
+
+  get canvas() {
+    return this.gl.canvas as HTMLCanvasElement;
+  }
+
+  has(key: string) {
+    return this.textures.has(key);
   }
 
   draw(frame: Frame) {
     const { gl } = this;
-    const bound = [frame.from, frame.to, frame.reveal, frame.revealPrev].map(
-      (key) => this.plates.get(key) ?? this.plates.get("black")!,
-    );
-    bound.forEach((plate, unit) => {
-      gl.activeTexture(gl.TEXTURE0 + unit);
-      gl.bindTexture(gl.TEXTURE_2D, plate.texture);
-    });
-    const [from, to, reveal, revealPrev] = bound;
-
-    gl.uniform1f(this.at("uPaperFrom"), from.paper ? 1 : 0);
-    gl.uniform1f(this.at("uPaperTo"), to.paper ? 1 : 0);
-    gl.uniform1f(this.at("uPaperReveal"), reveal.paper ? 1 : 0);
-    gl.uniform1f(this.at("uPaperRevealPrev"), revealPrev.paper ? 1 : 0);
-
-    gl.uniform1f(this.at("uMix"), frame.mix);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.textures.get(frame.plate) ?? null);
     gl.uniform1f(this.at("uIntro"), frame.intro);
-    gl.uniform1f(this.at("uDark"), frame.dark);
-    gl.uniform1f(this.at("uLit"), frame.lit);
-    gl.uniform1f(this.at("uSwap"), frame.swap);
-    gl.uniform1f(this.at("uPhase"), frame.phase);
-    gl.uniform1f(this.at("uRadius"), frame.radius);
-    gl.uniform1f(this.at("uLens"), frame.lens);
-    gl.uniform1f(this.at("uTurnFrom"), frame.turnFrom);
-    gl.uniform1f(this.at("uTurnTo"), frame.turnTo);
-    gl.uniform1f(this.at("uShiftFrom"), frame.shiftFrom);
-    gl.uniform1f(this.at("uShiftTo"), frame.shiftTo);
-    gl.uniform2fv(this.at("uOrigin"), frame.origin);
-    gl.uniform2fv(this.at("uDarkOrigin"), frame.darkOrigin);
-    gl.uniform2fv(this.at("uSwapOrigin"), frame.swapOrigin);
-    gl.uniform2fv(this.at("uPivot"), frame.pivot);
     gl.uniform3fv(this.at("uLight"), frame.light);
-
+    gl.uniform1f(this.at("uLens"), frame.lens);
+    gl.uniform1f(this.at("uPhase"), frame.phase);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

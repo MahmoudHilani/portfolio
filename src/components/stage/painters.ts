@@ -10,9 +10,6 @@ export type Viewport = {
   compact: boolean;
   // A phone held upright: type stacks a word per line and images are tall.
   portrait: boolean;
-  touch: boolean;
-  // Height hidden behind collapsible browser toolbars.
-  hiddenBottom: number;
   font: string;
 };
 
@@ -22,11 +19,6 @@ export type Painting = {
   canvas: HTMLCanvasElement;
   paper: boolean;
   hit?: Rect;
-};
-
-export type HandPainting = Painting & {
-  tip: readonly [number, number];
-  pivot: readonly [number, number];
 };
 
 type Surface = {
@@ -46,8 +38,6 @@ export const DISPLAY_TYPE: Type = { weight: 700, track: -0.03 };
 
 export const LIT_TONES = ["rgb(255,255,255)", "rgb(107,107,107)"] as const;
 export const PRINTED_TONES = ["rgb(0,0,0)", "rgb(66,66,66)"] as const;
-
-export type Treat = "sky" | "invert" | "white";
 
 export function surface(view: Viewport, background?: string): Surface {
   const canvas = document.createElement("canvas");
@@ -226,69 +216,6 @@ export function paintHero(view: Viewport, portrait: HTMLImageElement): Painting 
   return { canvas, paper: false };
 }
 
-const HAND_ASPECT = 3860 / 2150;
-
-function inkTheHand(context: CanvasRenderingContext2D, canvas: HTMLCanvasElement) {
-  const printed = context.getImageData(0, 0, canvas.width, canvas.height);
-  for (let i = 0; i < printed.data.length; i += 4) {
-    // Thickens the fine hatching so it survives being cut down to dots.
-    const tone = 255 * (1 - Math.pow(printed.data[i + 3] / 255, 0.55));
-    printed.data[i] = printed.data[i + 1] = printed.data[i + 2] = tone;
-    printed.data[i + 3] = 255;
-  }
-  context.putImageData(printed, 0, 0);
-}
-
-// Upright phones have the height for it: the hand hangs from the top and
-// points down at the caption.
-function paintHandDown(view: Viewport, hand: HTMLImageElement): HandPainting {
-  const { canvas, context } = surface(view);
-  const handAcross = Math.min(
-    view.width - view.gutter * 2,
-    (view.height - 190) / HAND_ASPECT,
-  );
-  const handLength = handAcross * HAND_ASPECT;
-  const x = (view.width - handAcross) / 2;
-  const y = 62;
-
-  context.save();
-  context.translate(x + handAcross, y);
-  context.rotate(Math.PI / 2);
-  context.drawImage(hand, 0, 0, handLength, handAcross);
-  context.restore();
-  inkTheHand(context, canvas);
-
-  return {
-    canvas,
-    paper: true,
-    tip: [x + handAcross * 0.857, y + handLength * 0.99],
-    pivot: [x + handAcross * 0.5, y + handLength * 0.16],
-  };
-}
-
-export function paintHand(view: Viewport, hand: HTMLImageElement): HandPainting {
-  const { canvas, context } = surface(view);
-  const handW = Math.min(
-    view.width - view.gutter * 2 - 64,
-    view.height * 1.3,
-  );
-  const handH = handW / HAND_ASPECT;
-  const x = view.gutter;
-  const y = (view.height - handH) / 2;
-
-  if (view.portrait) return paintHandDown(view, hand);
-
-  context.drawImage(hand, x, y, handW, handH);
-  inkTheHand(context, canvas);
-
-  return {
-    canvas,
-    paper: true,
-    tip: [x + handW * 0.99, y + handH * 0.143],
-    pivot: [x + handW * 0.16, y + handH * 0.5],
-  };
-}
-
 // Every way of breaking the words into lines, widest type first decided by
 // the caller: a long title may fit better on two lines than on one or three.
 export function lineBreaks(words: string[]): string[][] {
@@ -298,8 +225,6 @@ export function lineBreaks(words: string[]): string[][] {
     [`${words[0]} ${rest[0]}`, ...rest.slice(1)],
   ]);
 }
-
-const POSTER_CONTRAST = 1.3;
 
 function traceArrow(context: CanvasRenderingContext2D) {
   context.beginPath();
@@ -332,7 +257,7 @@ function drawArrow(
   context.restore();
 }
 
-export function glowHeight(view: Viewport) {
+function glowHeight(view: Viewport) {
   return Math.min(320, Math.max(150, view.width * 0.2));
 }
 
@@ -396,62 +321,8 @@ export function paintContact(view: Viewport, terrain: HTMLImageElement): Paintin
   };
 }
 
-function paintCentredType(
-  view: Viewport,
-  lines: string[],
-  background: string,
-  type: Type,
-  tones: readonly [string, string],
-  paper: boolean,
-  maxShare = 0.62,
-) {
-  const { canvas, context } = surface(view, background);
-  const leading = 0.94;
-  const size = fitSize(
-    context,
-    view,
-    lines,
-    type,
-    view.width - view.gutter * 2,
-    view.height * maxShare,
-    leading,
-  );
-
-  const blockH = lines.length * size * leading;
-  const top = (view.height - view.hiddenBottom - blockH) / 2;
-  lines.forEach((line, index) => {
-    drawLine(
-      context,
-      view,
-      line,
-      view.gutter,
-      top + index * size * leading + size * ASCENT,
-      size,
-      type,
-      tones,
-    );
-  });
-  return { canvas, paper, context, size, top, blockH };
-}
-
-export function paintStatement(view: Viewport, lines: string[]): Painting {
-  const { canvas, paper } = paintCentredType(
-    view,
-    lines,
-    "#000",
-    DISPLAY_TYPE,
-    LIT_TONES,
-    false,
-    0.66,
-  );
-  return { canvas, paper };
-}
-
 // Unity's flat sky would flood the stage with mid-grey dots, so it is keyed
-// out and the level floats on the page.
-const SKY_TOLERANCE = 14;
-
-// The sky is the most common flat mid-grey in the frame, wherever it falls.
+// out: the most common flat mid-grey in the frame, wherever it falls.
 export function findSky(data: Uint8ClampedArray) {
   const counts = new Map<number, number>();
   for (let i = 0; i < data.length; i += 4) {
@@ -470,144 +341,4 @@ export function findSky(data: Uint8ClampedArray) {
     }
   }
   return sky < 0 ? null : ([sky >> 16, (sky >> 8) & 255, sky & 255] as const);
-}
-
-function plate(width: number, height: number) {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(width));
-  canvas.height = Math.max(1, Math.round(height));
-  return {
-    canvas,
-    context: canvas.getContext("2d", { willReadFrequently: true })!,
-  };
-}
-
-function develop(
-  context: CanvasRenderingContext2D,
-  canvas: HTMLCanvasElement,
-  treat: Treat | undefined,
-  background: number,
-  mono: boolean,
-) {
-  const printed = context.getImageData(0, 0, canvas.width, canvas.height);
-  const { data } = printed;
-  const sky = treat === "sky" ? findSky(data) : null;
-
-  for (let i = 0; i < data.length; i += 4) {
-    const luma = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-    const isSky =
-      sky &&
-      Math.abs(data[i] - sky[0]) < SKY_TOLERANCE &&
-      Math.abs(data[i + 1] - sky[1]) < SKY_TOLERANCE &&
-      Math.abs(data[i + 2] - sky[2]) < SKY_TOLERANCE;
-
-    if (isSky) {
-      data[i] = data[i + 1] = data[i + 2] = background;
-    } else if (treat === "invert") {
-      // Thin chart lines would vanish between the dots without the lift.
-      data[i] = data[i + 1] = data[i + 2] = 255 * Math.pow(1 - luma / 255, 0.55);
-    } else if (treat === "white" && Math.min(data[i], data[i + 1], data[i + 2]) > 232) {
-      data[i] = data[i + 1] = data[i + 2] = 0;
-    } else if (mono) {
-      const toned = (luma - 127.5) * POSTER_CONTRAST + 127.5;
-      data[i] = data[i + 1] = data[i + 2] = toned;
-    }
-  }
-  context.putImageData(printed, 0, 0);
-}
-
-// Figures are shown whole; screens and stills fill the stage in a single ink,
-// shaded where the 12px text sits.
-export function paintPrint(
-  view: Viewport,
-  image: HTMLImageElement,
-  treat?: Treat,
-): Painting {
-  const { canvas, context } = surface(view, "#000");
-  const { width: w, height: h } = view;
-  const live = h - view.hiddenBottom;
-
-  if (!treat || treat === "sky") {
-    const scale = Math.max(w / image.naturalWidth, live / image.naturalHeight);
-    const drawnW = image.naturalWidth * scale;
-    const drawnH = image.naturalHeight * scale;
-    context.drawImage(image, (w - drawnW) / 2, (live - drawnH) / 2, drawnW, drawnH);
-    develop(context, canvas, treat, 0, true);
-    const edge = view.portrait ? 230 : 150;
-    for (const [from, to] of [[0, 110], [live, live - edge]]) {
-      const shade = context.createLinearGradient(0, from, 0, to);
-      shade.addColorStop(0.62, "rgba(0,0,0,1)");
-      shade.addColorStop(1, "rgba(0,0,0,0)");
-      context.fillStyle = shade;
-      context.fillRect(0, Math.min(from, to), w, Math.abs(to - from));
-    }
-    return { canvas, paper: false };
-  }
-
-  const areaTop = 52;
-  const areaH = live - areaTop - (view.portrait ? 150 : 104);
-  const fit = Math.min(w / image.naturalWidth, areaH / image.naturalHeight);
-  const frameW = image.naturalWidth * fit;
-  const frameH = image.naturalHeight * fit;
-
-  const developed = plate((frameW * view.cols) / w, (frameH * view.rows) / h);
-  developed.context.drawImage(image, 0, 0, developed.canvas.width, developed.canvas.height);
-  develop(developed.context, developed.canvas, treat, 0, false);
-  context.drawImage(developed.canvas, (w - frameW) / 2, areaTop + (areaH - frameH) / 2, frameW, frameH);
-
-  return { canvas, paper: false };
-}
-
-const MINIMUM_TYPED_SIZE = 56;
-
-// The source being typed: ink on paper, with the lights up.
-export function paintTyping(
-  view: Viewport,
-  source: string,
-  caretOn: boolean,
-): Painting {
-  const { canvas, context } = surface(view, "#fff");
-  const usable = view.width - view.gutter * 2;
-  const caretEms = 0.42;
-  const ceiling = view.height * (view.touch ? 0.2 : 0.42);
-
-  let shown = source;
-  let widthEms = widthInEms(context, view, shown, INK_TYPE);
-  // Long programs keep their end in view, like a terminal.
-  while (
-    shown.length > 1 &&
-    (widthEms + caretEms) * MINIMUM_TYPED_SIZE > usable
-  ) {
-    shown = shown.slice(1);
-    widthEms = widthInEms(context, view, shown, INK_TYPE);
-  }
-
-  const size = Math.min(ceiling, usable / (widthEms + caretEms));
-  // On touch screens the keyboard takes the lower half.
-  const top = view.touch ? 92 : (view.height - view.hiddenBottom - size) / 2;
-  const baseline = top + size * ASCENT;
-  drawLine(context, view, shown, view.gutter, baseline, size, INK_TYPE, PRINTED_TONES);
-  if (caretOn) {
-    context.fillStyle = "#000";
-    context.fillRect(
-      view.gutter + widthEms * size + size * 0.06,
-      baseline - size * 0.72,
-      size * 0.3,
-      size * 0.76,
-    );
-  }
-  return { canvas, paper: true };
-}
-
-export function paintResult(view: Viewport, text: string): Painting {
-  const { canvas, paper } = paintCentredType(
-    view,
-    text.split("\n"),
-    "#000",
-    DISPLAY_TYPE,
-    LIT_TONES,
-    false,
-    0.7,
-  );
-  return { canvas, paper };
 }
