@@ -34,10 +34,9 @@ export const metadata: Metadata = {
       "I dithered my own face instead of writing a bio.",
     images: [
       {
-        url: "/og-preview.gif",
+        url: "https://www.mahmoudhilani.com/og-preview",
         width: 1200,
         height: 630,
-        type: "image/gif",
         alt: "Mahmoud Hilani",
       },
     ],
@@ -49,7 +48,7 @@ export const metadata: Metadata = {
       "I dithered my own face instead of writing a bio.",
     images: [
       {
-        url: "/og-preview.png",
+        url: "https://www.mahmoudhilani.com/og-preview.png",
         width: 1200,
         height: 630,
         alt: "Mahmoud Hilani",
