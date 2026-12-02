@@ -5,6 +5,10 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["dell-server.tail33e7ae.ts.net", "100.65.145.58"],
   // Keep next dev from rewriting AGENTS.md and CLAUDE.md.
   agentRules: false,
+  // The interpreter now runs in a sheet on the home page.
+  async redirects() {
+    return [{ source: "/interpreter", destination: "/#go-interpreter", permanent: true }];
+  },
 };
 
 export default nextConfig;
