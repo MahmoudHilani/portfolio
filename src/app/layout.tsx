@@ -34,7 +34,10 @@ export const metadata: Metadata = {
       "I dithered my own face instead of writing a bio.",
     images: [
       {
-        url: "/portrait-hero-wide.png",
+        url: "/og-preview.gif",
+        width: 1200,
+        height: 630,
+        type: "image/gif",
         alt: "Mahmoud Hilani",
       },
     ],
@@ -44,7 +47,14 @@ export const metadata: Metadata = {
     title: "Mahmoud's portfolio",
     description:
       "I dithered my own face instead of writing a bio.",
-    images: ["/portrait-hero-wide.png"],
+    images: [
+      {
+        url: "/og-preview.png",
+        width: 1200,
+        height: 630,
+        alt: "Mahmoud Hilani",
+      },
+    ],
     creator: "@MahmoodHilani",
   },
   icons: {
@@ -85,7 +95,7 @@ export default function RootLayout({
               "@type": "Person",
               name: "Mahmoud Hilani",
               url: "https://mahmoudhilani.com",
-              image: "https://mahmoudhilani.com/portrait-hero-wide.png",
+              image: "https://mahmoudhilani.com/og-preview.png",
               jobTitle: "Software Engineer",
               address: {
                 "@type": "PostalAddress",
