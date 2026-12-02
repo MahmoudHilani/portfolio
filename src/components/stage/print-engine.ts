@@ -73,7 +73,9 @@ void main() {
   vec2 toLight = (uv - uLight.xy) * vec2(aspect, 1.);
   float spot = exp(-dot(toLight, toLight) / .04) * uLight.z;
   vec3 tone = texture(uPlate, uv - (uv - uLight.xy) * spot * uLens).rgb;
-  tone *= front(uv, vec2(.5, .42), uIntro, aspect);
+  // The reveal's noise is the costliest part of the print; once it has
+  // played there is nothing left to reveal.
+  if (uIntro < 1.) tone *= front(uv, vec2(.5, .42), uIntro, aspect);
 
   // The light lifts what is already on the dark stage.
   tone += spot * .3 * dot(tone, vec3(.2126, .7152, .0722));

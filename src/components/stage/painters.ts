@@ -39,11 +39,13 @@ export const DISPLAY_TYPE: Type = { weight: 700, track: -0.03 };
 export const LIT_TONES = ["rgb(255,255,255)", "rgb(107,107,107)"] as const;
 export const PRINTED_TONES = ["rgb(0,0,0)", "rgb(66,66,66)"] as const;
 
-export function surface(view: Viewport, background?: string): Surface {
+// A `live` surface is redrawn every frame and never read back, so it stays
+// on the GPU; the others are painted once, often pixel by pixel.
+export function surface(view: Viewport, background?: string, live = false): Surface {
   const canvas = document.createElement("canvas");
   canvas.width = view.cols;
   canvas.height = view.rows;
-  const context = canvas.getContext("2d", { willReadFrequently: true })!;
+  const context = canvas.getContext("2d", { willReadFrequently: !live })!;
   context.scale(view.cols / view.width, view.rows / view.height);
   if (background) {
     context.fillStyle = background;
@@ -261,64 +263,91 @@ function glowHeight(view: Viewport) {
   return Math.min(320, Math.max(150, view.width * 0.2));
 }
 
-export function paintContact(view: Viewport, terrain: HTMLImageElement): Painting {
-  const { canvas, context } = surface(view, "#000");
+export type Contact = {
+  canvas: HTMLCanvasElement;
+  hit: Rect;
+  live: (now: number) => HTMLCanvasElement;
+};
+
+// The glow churns: two copies of the terrain drift past each other, one
+// mirrored, and the brighter of the two shows. It fades out again at the
+// very bottom, so wherever the page ends, under a toolbar or not, the light
+// sinks into the ink instead of being cut off.
+export function paintContact(view: Viewport, terrain: HTMLImageElement): Contact {
+  const { canvas, context } = surface(view, "#000", true);
+  const type = surface(view);
+  const light = surface(view, undefined, true);
   const { width: w, height: h, gutter } = view;
-
   const glow = glowHeight(view);
-  const light = document.createElement("canvas");
-  light.width = canvas.width;
-  light.height = canvas.height;
-  const lightContext = light.getContext("2d")!;
-  lightContext.scale(view.cols / w, view.rows / h);
-  drawImageCover(lightContext, terrain, 0, h - glow, w, glow, 1, 1);
-  lightContext.globalCompositeOperation = "destination-in";
-  const fade = lightContext.createLinearGradient(0, h - glow, 0, h - glow * 0.3);
-  fade.addColorStop(0, "rgba(0,0,0,0)");
-  fade.addColorStop(1, "rgba(0,0,0,1)");
-  lightContext.fillStyle = fade;
-  lightContext.fillRect(0, h - glow, w, glow);
-  context.drawImage(light, 0, 0, w, h);
 
+  const drift = (now: number, mirrored: boolean) => {
+    const zoom = 1.35;
+    const cropH = Math.min(terrain.naturalHeight, (terrain.naturalWidth * glow) / w) / zoom;
+    const cropW = (cropH * w) / glow;
+    const along = Math.sin(now * 0.00009 + (mirrored ? 2 : 0));
+    const down = Math.sin(now * 0.00013 + (mirrored ? 0.5 : 1.5));
+    const x = (terrain.naturalWidth - cropW) * (0.5 + 0.5 * along);
+    const y = (terrain.naturalHeight - cropH) * (0.75 + 0.25 * down);
+    const lightContext = light.context;
+    lightContext.save();
+    if (mirrored) {
+      lightContext.translate(w, 0);
+      lightContext.scale(-1, 1);
+    }
+    lightContext.drawImage(terrain, x, y, cropW, cropH, 0, h - glow, w, glow);
+    lightContext.restore();
+  };
+
+  const fade = light.context.createLinearGradient(0, h - glow, 0, h);
+  fade.addColorStop(0, "rgba(0,0,0,0)");
+  fade.addColorStop(0.4, "rgba(0,0,0,1)");
+  fade.addColorStop(0.8, "rgba(0,0,0,1)");
+  fade.addColorStop(1, "rgba(0,0,0,0)");
+
+  const paint = (now: number) => {
+    const lightContext = light.context;
+    lightContext.globalCompositeOperation = "source-over";
+    lightContext.clearRect(0, 0, w, h);
+    drift(now, false);
+    lightContext.globalCompositeOperation = "lighten";
+    drift(now, true);
+    lightContext.globalCompositeOperation = "destination-in";
+    lightContext.fillStyle = fade;
+    lightContext.fillRect(0, h - glow, w, glow);
+
+    context.fillStyle = "#000";
+    context.fillRect(0, 0, w, h);
+    context.drawImage(light.canvas, 0, 0, w, h);
+    context.drawImage(type.canvas, 0, 0, w, h);
+    return canvas;
+  };
+
+  let hit: Rect;
   if (view.portrait) {
     const lines = ["Email", "me"];
     const leading = 0.9;
     const room = h - glow - 58 - 112;
-    const fitted = fitSize(context, view, lines, DISPLAY_TYPE, w - gutter * 2, room, leading);
+    const fitted = fitSize(type.context, view, lines, DISPLAY_TYPE, w - gutter * 2, room, leading);
     const blockH = lines.length * fitted * leading;
     const top = 58 + (room - blockH) / 2;
     lines.forEach((line, index) => {
-      drawLine(context, view, line, gutter, top + index * fitted * leading + fitted * ASCENT, fitted, DISPLAY_TYPE, LIT_TONES);
+      drawLine(type.context, view, line, gutter, top + index * fitted * leading + fitted * ASCENT, fitted, DISPLAY_TYPE, LIT_TONES);
     });
     const arrow = fitted * 0.72;
-    drawArrow(context, w - gutter - arrow, top + blockH - arrow - fitted * 0.08, arrow);
-    return { canvas, paper: false, hit: { x: gutter, y: top, w: w - gutter * 2, h: blockH } };
+    drawArrow(type.context, w - gutter - arrow, top + blockH - arrow - fitted * 0.08, arrow);
+    hit = { x: gutter, y: top, w: w - gutter * 2, h: blockH };
+  } else {
+    const size = view.compact ? w * 0.19 : Math.min(w * 0.215, h * 0.48);
+    const arrow = view.compact ? w * 0.16 : Math.min(170, Math.max(64, w * 0.1));
+    const blockH = size * 0.9;
+    const top = (h - glow - blockH) / 2 + (view.compact ? 0 : 8);
+    drawLine(type.context, view, "Email me", gutter, top + size * ASCENT, size, DISPLAY_TYPE, LIT_TONES);
+    drawArrow(type.context, w - gutter - arrow, top + blockH - arrow - size * 0.08, arrow);
+    hit = { x: gutter, y: top, w: w - gutter * 2, h: blockH };
   }
 
-  const size = view.compact ? w * 0.19 : Math.min(w * 0.215, h * 0.48);
-  const arrow = view.compact ? w * 0.16 : Math.min(170, Math.max(64, w * 0.1));
-  const blockH = size * 0.9;
-  const top = (h - glow - blockH) / 2 + (view.compact ? 0 : 8);
-  drawLine(
-    context,
-    view,
-    "Email me",
-    gutter,
-    top + size * ASCENT,
-    size,
-    DISPLAY_TYPE,
-    LIT_TONES,
-  );
-
-  const arrowX = w - gutter - arrow;
-  const arrowY = top + blockH - arrow - size * 0.08;
-  drawArrow(context, arrowX, arrowY, arrow);
-
-  return {
-    canvas,
-    paper: false,
-    hit: { x: gutter, y: top, w: w - gutter * 2, h: blockH },
-  };
+  paint(0);
+  return { canvas, hit, live: paint };
 }
 
 // Unity's flat sky would flood the stage with mid-grey dots, so it is keyed

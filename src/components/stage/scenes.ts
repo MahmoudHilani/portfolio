@@ -35,6 +35,9 @@ type Context = CanvasRenderingContext2D;
 const TITLE_LEADING = 0.96;
 const SOLID_WHITE = ["rgb(255,255,255)", "rgb(214,214,214)"] as const;
 
+// Scenes that redraw every frame. They print straight into their own canvas.
+export const isLive = (art: Art) => art.kind === "specimens";
+
 export function imagesFor(art: Art) {
   if (art.kind === "flipbook") return art.shots.map((shot) => shot.src);
   return art.kind === "footage" || art.kind === "specimens" ? art.frames : [];
@@ -193,12 +196,7 @@ const scatter = (seed: number) => {
 // sorted. Each drifts on its own slow loop and turns as it goes.
 function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scene {
   const { width: w, height: h } = view;
-  // Redrawn every frame and never read back, so it stays on the GPU.
-  const canvas = document.createElement("canvas");
-  canvas.width = view.cols;
-  canvas.height = view.rows;
-  const context = canvas.getContext("2d")!;
-  context.scale(view.cols / w, view.rows / h);
+  const { canvas, context } = surface(view, "#000", true);
   const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
   const type = surface(view);
   drawTitle(type.context, view, title, SOLID_WHITE);
@@ -264,7 +262,8 @@ function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scen
   };
   paint(0);
 
-  return { plates: [{ canvas, paper: false }], interval: 0, hit: hitAll(view), live: paint };
+  // They drift a few pixels a second, so thirty prints a second is plenty.
+  return { plates: [{ canvas, paper: false }], interval: 32, hit: hitAll(view), live: paint };
 }
 
 // The runner stays pinned in one spot while the level changes around him.
@@ -361,10 +360,11 @@ function drawIcon(context: Context, paths: string[], x: number, y: number, size:
   context.restore();
 }
 
-// The assistant's empty chat, waiting for a question. Flat mid-grey prints as
+// The assistant's empty chat, waiting for a question, printed on paper so
+// it stands apart from the dark scenes either side. Flat mid-grey prints as
 // one solid level, so the quiet parts stay crisp instead of breaking into dots.
 function chat(view: Viewport, work: Work): Scene {
-  const probe = surface(view, "#000");
+  const probe = surface(view, "#fff");
   const title = layoutTitle(probe.context, view, work.title);
   const band = Math.max(view.gutter, 24);
   const roomH = title.top - band * 2;
@@ -396,20 +396,20 @@ function chat(view: Viewport, work: Work): Scene {
   const iconsY = composerY + composerH - pad * 0.5 - send / 2;
 
   const plate = (caret: boolean) => {
-    const { canvas, context } = surface(view, "#000");
-    context.fillStyle = "rgb(44,44,44)";
+    const { canvas, context } = surface(view, "#fff");
+    context.fillStyle = "rgb(214,214,214)";
     context.beginPath();
     context.roundRect(x, y, cardW, cardH, pad * 1.1);
     context.fill();
-    drawLine(context, view, "How can I help?", x + pad, y + pad + heading * ASCENT, heading, headingType, SOLID_WHITE);
+    drawLine(context, view, "How can I help?", x + pad, y + pad + heading * ASCENT, heading, headingType, PRINTED_TONES);
 
-    context.fillStyle = "#000";
+    context.fillStyle = "#fff";
     context.beginPath();
     context.roundRect(composerX, composerY, composerW, composerH, pad * 0.7);
     context.fill();
     const caretW = Math.max(2, hint * 0.09);
     if (caret) {
-      context.fillStyle = "#fff";
+      context.fillStyle = "#000";
       context.fillRect(textX, hintTop - hint * 0.08, caretW, hint * 1.16);
     }
     drawLine(context, view, "Ask about your documents", textX + caretW * 3, hintTop + hint * ASCENT, hint, hintType, [grey, grey]);
@@ -417,14 +417,14 @@ function chat(view: Viewport, work: Work): Scene {
     drawIcon(context, ICONS.paperclip, textX - icon * 0.1, iconsY - icon / 2, icon, grey);
     drawIcon(context, ICONS.mic, textX + icon * 1.4, iconsY - icon / 2, icon, grey);
     const sendX = composerX + composerW - pad * 0.5 - send / 2;
-    context.fillStyle = "#fff";
+    context.fillStyle = "#000";
     context.beginPath();
     context.arc(sendX, iconsY, send / 2, 0, Math.PI * 2);
     context.fill();
-    drawIcon(context, ICONS.arrowUp, sendX - icon * 0.45, iconsY - icon * 0.45, icon * 0.9, "#000");
+    drawIcon(context, ICONS.arrowUp, sendX - icon * 0.45, iconsY - icon * 0.45, icon * 0.9, "#fff");
 
-    drawTitle(context, view, title, SOLID_WHITE);
-    return { canvas, paper: false };
+    drawTitle(context, view, title, PRINTED_TONES);
+    return { canvas, paper: true };
   };
   return { plates: [plate(true), plate(false)], interval: 530, hit: hitAll(view) };
 }

@@ -111,6 +111,11 @@
 @media (max-width: 800px) {
   .theatre { --gutter: 18px; }
 
+  /* A phone scene is about as tall as it is useful; only the hero fills the screen. */
+  .theatre:not([data-stage="flat"]) .act:not(:first-child) {
+    height: min(100svh, 150vw);
+  }
+
   .credits {
     flex-direction: column;
   }

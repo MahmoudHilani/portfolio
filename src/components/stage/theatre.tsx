@@ -5,7 +5,7 @@ import styles from "@/app/home.module.css";
 import { works, type Work } from "@/lib/works";
 import { paintContact, paintHero, type Rect, type Viewport } from "./painters";
 import { DOT_CSS_PIXELS, PrintEngine } from "./print-engine";
-import { imagesFor, paintScene, paintWaiting, type Scene } from "./scenes";
+import { imagesFor, isLive, paintScene, paintWaiting, type Scene } from "./scenes";
 import { Sheet } from "./sheet";
 
 type Act =
@@ -22,6 +22,9 @@ const acts: Act[] = [
 const INTRO_MS = 1700;
 const SHIMMER_MS = 150;
 const PHONE_DOT_CSS_PIXELS = 1.5;
+// On a phone the projects print finer than the hero, so their smaller type
+// stays legible on a narrow screen.
+const PHONE_SCENE_DOT_CSS_PIXELS = 1;
 
 const EMAIL = "mahmoudhilani18@gmail.com";
 const PAPER_COLOR = "#f0efe9";
@@ -42,13 +45,13 @@ function loadImage(source: string) {
   });
 }
 
-function readViewport(act: HTMLElement): Viewport {
+function readViewport(act: HTMLElement, [wide, phone]: readonly [number, number]): Viewport {
   const bounds = act.getBoundingClientRect();
   const ratio = window.devicePixelRatio || 1;
   const compact = bounds.width <= 800;
   const dot = Math.max(
     1,
-    Math.round((compact ? PHONE_DOT_CSS_PIXELS : DOT_CSS_PIXELS) * ratio),
+    Math.round((compact ? phone : wide) * ratio),
   );
   const cols = Math.ceil((bounds.width * ratio) / dot);
   const rows = Math.ceil((bounds.height * ratio) / dot);
@@ -84,21 +87,31 @@ export function Theatre() {
   const [open, setOpen] = useState<Work | null>(null);
 
   // Every scene is its own canvas in the page, so the browser scrolls real
-  // pixels. The hero prints straight into its canvas every frame it is in
-  // view. The rest share one offscreen engine and are copied into their
-  // canvas only when they change: a film frame, a picture arriving.
+  // pixels. Scenes that move every frame, the hero among them, print straight
+  // into their own canvas. The rest share one offscreen engine and are copied
+  // into their canvas only when they change: a film frame, a picture arriving.
+  // A copy every frame would stall the page.
   useEffect(() => {
     const scenes = sceneRefs.current;
     const heroCanvas = scenes.get("name");
     const first = heroCanvas?.parentElement;
-    if (!heroCanvas || !first) return;
+    // Every act after the hero shares one size, shorter than the screen on phones.
+    const later = scenes.get("contact")?.parentElement;
+    if (!heroCanvas || !first || !later) return;
 
-    const hero = PrintEngine.create(heroCanvas);
+    const ownIds = ["name", "contact", ...works.filter((work) => isLive(work.art)).map((work) => work.id)];
+    const own = new Map<string, PrintEngine>();
+    for (const id of ownIds) {
+      const printer = PrintEngine.create(scenes.get(id));
+      if (printer) own.set(id, printer);
+    }
     const engine = PrintEngine.create();
-    if (!hero || !engine) {
+    if (!engine || own.size < ownIds.length) {
       setStage("flat");
       return;
     }
+    const hero = own.get("name")!;
+    const engineFor = (id: string) => own.get(id) ?? engine;
 
     const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const actById = new Map(acts.map((act) => [act.id, act]));
@@ -138,14 +151,15 @@ export function Theatre() {
         });
         return;
       }
+      const printer = engineFor(id);
       const target = scenes.get(id);
-      if (!target || !engine.has(id)) return;
-      engine.draw({ plate: id, intro: 1, light: [0, 0, 0], lens: 0, phase: 0 });
-      target.getContext("2d")!.drawImage(engine.canvas, 0, 0);
+      if (!target || !printer.has(id)) return;
+      printer.draw({ plate: id, intro: 1, light: [0, 0, 0], lens: 0, phase: 0 });
+      if (printer === engine) target.getContext("2d")!.drawImage(engine.canvas, 0, 0);
     };
 
     const upload = (id: string, canvas: HTMLCanvasElement) => {
-      (id === "name" ? hero : engine).upload(id, canvas);
+      engineFor(id).upload(id, canvas);
       print(id);
     };
 
@@ -179,42 +193,57 @@ export function Theatre() {
 
     const paintContactPlate = () => {
       if (!viewport || !terrain) return;
-      const contact = paintContact(viewport, terrain);
-      upload("contact", contact.canvas);
-      placeHit(hitRefs.current.get("contact") ?? null, contact.hit);
+      const { canvas, hit, live } = paintContact(viewport, terrain);
+      films.set("contact", {
+        scene: { plates: [{ canvas, paper: false }], interval: 32, hit, live },
+        at: 0,
+        lastAt: 0,
+      });
+      upload("contact", canvas);
+      placeHit(hitRefs.current.get("contact") ?? null, hit);
     };
 
     const paintAll = () => {
       if (!portrait) return;
-      viewport = readViewport(first);
-      hero.resize(viewport.cols, viewport.rows);
+      const heroView = readViewport(first, [DOT_CSS_PIXELS, PHONE_DOT_CSS_PIXELS]);
+      viewport = readViewport(later, [DOT_CSS_PIXELS, PHONE_SCENE_DOT_CSS_PIXELS]);
       engine.resize(viewport.cols, viewport.rows);
       for (const [id, canvas] of scenes) {
-        if (id !== "name") {
-          canvas.width = viewport.cols;
-          canvas.height = viewport.rows;
+        const size = id === "name" ? heroView : viewport;
+        const printer = own.get(id);
+        if (printer) {
+          printer.resize(size.cols, size.rows);
+        } else {
+          canvas.width = size.cols;
+          canvas.height = size.rows;
         }
-        canvas.style.width = `${viewport.width}px`;
-        canvas.style.height = `${viewport.height}px`;
+        canvas.style.width = `${size.width}px`;
+        canvas.style.height = `${size.height}px`;
       }
-      upload("name", paintHero(viewport, portrait).canvas);
+      upload("name", paintHero(heroView, portrait).canvas);
       works.forEach(paintWork);
       paintContactPlate();
     };
 
-    // Only scenes on or near the screen animate or load pictures.
+    // Scenes near the screen load their pictures and flip their films ahead
+    // of time. Those that redraw every frame wait until they are on screen.
     const near = new Set<string>();
-    const watcher = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          const { id } = entry.target as HTMLElement;
-          if (entry.isIntersecting) near.add(id);
-          else near.delete(id);
-        }
-      },
-      { rootMargin: "50% 0px" },
-    );
-    for (const canvas of scenes.values()) watcher.observe(canvas.parentElement!);
+    const onScreen = new Set<string>();
+    const watch = (into: Set<string>, rootMargin: string) =>
+      new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            const { id } = entry.target as HTMLElement;
+            if (entry.isIntersecting) into.add(id);
+            else into.delete(id);
+          }
+        },
+        { rootMargin },
+      );
+    const watchers = [watch(near, "50% 0px"), watch(onScreen, "0px")];
+    for (const canvas of scenes.values()) {
+      for (const watcher of watchers) watcher.observe(canvas.parentElement!);
+    }
 
     const onPointer = (event: PointerEvent) => {
       pointer.clientX = event.clientX;
@@ -230,25 +259,29 @@ export function Theatre() {
       state.lastAt = now;
       if (!viewport || openRef.current) return;
 
-      const inView = Math.min(acts.length - 1, Math.round(window.scrollY / first.offsetHeight));
-      setTint(isPaperAct(acts[inView]) ? PAPER_COLOR : INK_COLOR);
+      const middle = window.innerHeight / 2;
+      const inView = acts.find((act) => {
+        const bounds = scenes.get(act.id)!.parentElement!.getBoundingClientRect();
+        return bounds.top <= middle && bounds.bottom > middle;
+      });
+      setTint(inView && isPaperAct(inView) ? PAPER_COLOR : INK_COLOR);
 
       const changed = new Set<string>();
 
       if (state.intro < 1) {
         state.intro = approach(state.intro, 1, elapsed / INTRO_MS);
         changed.add("name");
-      } else {
-        // Nothing heavy starts until the intro has played.
-        for (const id of near) {
-          const act = actById.get(id);
-          if (act?.kind === "work") loadPictures(act.work);
-        }
+      }
+      // A scene on screen gets its pictures at once. Those only near it wait
+      // for the intro, so they don't compete with it.
+      for (const id of state.intro < 1 ? onScreen : near) {
+        const act = actById.get(id);
+        if (act?.kind === "work") loadPictures(act.work);
       }
 
       // A light follows the mouse across the portrait, pinching what it
       // passes over. Without a mouse it wanders by itself.
-      if (near.has("name") && !calm) {
+      if (onScreen.has("name") && !calm) {
         let targetX = 0.5 + Math.sin(now / 2300) * 0.34;
         let targetY = 0.48 + Math.sin(now / 1700 + 1) * 0.26;
         if (pointer.used) {
@@ -278,7 +311,9 @@ export function Theatre() {
         for (const id of near) {
           const film = films.get(id);
           if (film?.scene.live) {
-            engine.upload(id, film.scene.live(now));
+            if (!onScreen.has(id) || now - film.lastAt < film.scene.interval) continue;
+            film.lastAt = now;
+            engineFor(id).upload(id, film.scene.live(now));
             changed.add(id);
             continue;
           }
@@ -286,7 +321,7 @@ export function Theatre() {
           if (now - film.lastAt < film.scene.interval) continue;
           film.lastAt = now;
           film.at = (film.at + 1) % film.scene.plates.length;
-          engine.upload(id, film.scene.plates[film.at].canvas);
+          engineFor(id).upload(id, film.scene.plates[film.at].canvas);
           changed.add(id);
         }
       }
@@ -325,31 +360,30 @@ export function Theatre() {
     void start();
 
     let resizeTimer = 0;
-    let lastWidth = first.clientWidth;
-    let lastHeight = first.clientHeight;
+    const measure = () => [first.clientWidth, first.clientHeight, later.clientHeight].join();
+    let lastSize = measure();
     const resizeObserver = new ResizeObserver(() => {
-      if (first.clientWidth === lastWidth && first.clientHeight === lastHeight) return;
-      lastWidth = first.clientWidth;
-      lastHeight = first.clientHeight;
+      if (measure() === lastSize) return;
+      lastSize = measure();
       window.clearTimeout(resizeTimer);
       resizeTimer = window.setTimeout(paintAll, 120);
     });
     resizeObserver.observe(first);
+    resizeObserver.observe(later);
 
     const onLost = () => setStage("flat");
-    heroCanvas.addEventListener("webglcontextlost", onLost);
-    engine.canvas.addEventListener("webglcontextlost", onLost);
+    const printed = [...[...own.values()].map((printer) => printer.canvas), engine.canvas];
+    for (const canvas of printed) canvas.addEventListener("webglcontextlost", onLost);
 
     return () => {
       disposed = true;
       cancelAnimationFrame(frameRequest);
       window.clearTimeout(resizeTimer);
       resizeObserver.disconnect();
-      watcher.disconnect();
+      for (const watcher of watchers) watcher.disconnect();
       window.removeEventListener("pointermove", onPointer);
       window.removeEventListener("pointerdown", onPointer);
-      heroCanvas.removeEventListener("webglcontextlost", onLost);
-      engine.canvas.removeEventListener("webglcontextlost", onLost);
+      for (const canvas of printed) canvas.removeEventListener("webglcontextlost", onLost);
       document.documentElement.style.removeProperty("background-color");
       document.body.style.removeProperty("background-color");
       themeMeta?.setAttribute("content", INK_COLOR);
