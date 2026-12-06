@@ -49,6 +49,14 @@
   grid-area: action;
 }
 
+.arrow {
+  display: inline-block;
+  width: .6em;
+  height: .6em;
+  margin-left: .35em;
+  vertical-align: .05em;
+}
+
 .repl {
   display: flex;
   min-height: 0;

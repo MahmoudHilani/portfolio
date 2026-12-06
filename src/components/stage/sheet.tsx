@@ -35,7 +35,10 @@ export function Sheet({ work, onClose }: { work: Work; onClose: () => void }) {
       </button>
       <Interpreter />
       <a className={styles.action} href={work.href} target="_blank" rel="noreferrer">
-        {work.action} ↗
+        {work.action}
+        <svg className={styles.arrow} viewBox="0 0 10 10" aria-hidden="true">
+          <path d="M2 8 8 2M3 2h5v5" fill="none" stroke="currentColor" strokeWidth="1.25" />
+        </svg>
       </a>
     </div>,
     document.body,
