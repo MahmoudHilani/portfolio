@@ -1,5 +1,95 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" shape-rendering="crispEdges">
-  <path fill="#a3122a" d="M3 5h2v2h-2zM5 5h2v2h-2zM9 5h2v2h-2zM11 5h2v2h-2zM1 7h2v2h-2zM5 7h2v2h-2zM9 7h2v2h-2zM13 7h2v2h-2zM1 9h2v2h-2zM3 9h2v2h-2zM5 9h2v2h-2zM9 9h2v2h-2zM11 9h2v2h-2zM13 9h2v2h-2zM1 11h2v2h-2zM5 11h2v2h-2zM9 11h2v2h-2zM13 11h2v2h-2zM3 13h2v2h-2zM5 13h2v2h-2zM9 13h2v2h-2zM11 13h2v2h-2z"/>
-  <path fill="#24201c" d="M5 1h2v2h-2zM7 1h2v2h-2zM9 1h2v2h-2zM3 3h2v2h-2zM7 3h2v2h-2zM11 3h2v2h-2zM7 5h2v2h-2zM3 7h2v2h-2zM7 7h2v2h-2zM11 7h2v2h-2zM7 9h2v2h-2zM3 11h2v2h-2zM7 11h2v2h-2zM11 11h2v2h-2zM7 13h2v2h-2z"/>
-  <path fill="#f4ecda" d="M5 3h2v2h-2zM9 3h2v2h-2z"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 80">
+<defs>
+<path id="s" d="M-6.08 -1.4C-2.13 -3.67 2.13 -3.67 6.08 -1.4A1.4 1.4 0 0 1 6.08 1.4C2.13 3.67 -2.13 3.67 -6.08 1.4A1.4 1.4 0 0 1 -6.08 -1.4Z"/>
+<clipPath id="strand"><use href="#s"/></clipPath>
+<filter id="up" filterUnits="userSpaceOnUse" x="-12" y="-9" width="24" height="18"><feDropShadow dx="-0.21" dy="0.92" stdDeviation="1" flood-color="#32200f" flood-opacity=".38"/></filter>
+<filter id="down" filterUnits="userSpaceOnUse" x="-12" y="-9" width="24" height="18"><feDropShadow dx="0.92" dy="0.21" stdDeviation="1" flood-color="#32200f" flood-opacity=".38"/></filter>
+<linearGradient id="thread-k" gradientUnits="userSpaceOnUse" x1="0" y1="-3.1" x2="0" y2="3.1"><stop stop-color="#050404"/><stop offset=".26" stop-color="#24201c"/><stop offset=".4" stop-color="#5c554e"/><stop offset=".6" stop-color="#24201c"/><stop offset="1" stop-color="#050404"/></linearGradient>
+<linearGradient id="thread-c" gradientUnits="userSpaceOnUse" x1="0" y1="-3.1" x2="0" y2="3.1"><stop stop-color="#b3a37f"/><stop offset=".26" stop-color="#f4ecda"/><stop offset=".4" stop-color="#fffcf3"/><stop offset=".6" stop-color="#f4ecda"/><stop offset="1" stop-color="#b3a37f"/></linearGradient>
+<linearGradient id="thread-r" gradientUnits="userSpaceOnUse" x1="0" y1="-3.1" x2="0" y2="3.1"><stop stop-color="#5c0a17"/><stop offset=".26" stop-color="#a3122a"/><stop offset=".4" stop-color="#d8566c"/><stop offset=".6" stop-color="#a3122a"/><stop offset="1" stop-color="#5c0a17"/></linearGradient>
+<g id="kup" transform="rotate(-45)"><use href="#s" fill="url(#thread-k)" filter="url(#up)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#000000" stroke-opacity="0.5" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffffff" stroke-opacity="0.1" stroke-width="0.43"/></g></g>
+<g id="kdown" transform="rotate(45)"><use href="#s" fill="url(#thread-k)" filter="url(#down)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#000000" stroke-opacity="0.5" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffffff" stroke-opacity="0.1" stroke-width="0.43"/></g></g>
+<g id="cup" transform="rotate(-45)"><use href="#s" fill="url(#thread-c)" filter="url(#up)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#78643c" stroke-opacity="0.3" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffffff" stroke-opacity="0.7" stroke-width="0.43"/></g></g>
+<g id="cdown" transform="rotate(45)"><use href="#s" fill="url(#thread-c)" filter="url(#down)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#78643c" stroke-opacity="0.3" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffffff" stroke-opacity="0.7" stroke-width="0.43"/></g></g>
+<g id="rup" transform="rotate(-45)"><use href="#s" fill="url(#thread-r)" filter="url(#up)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#2d000a" stroke-opacity="0.32" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffe1e6" stroke-opacity="0.16" stroke-width="0.43"/></g></g>
+<g id="rdown" transform="rotate(45)"><use href="#s" fill="url(#thread-r)" filter="url(#down)"/><g clip-path="url(#strand)" fill="none" stroke-linecap="round"><path d="M-11.04 3.1L-7.32 -3.1M-8.25 3.1L-4.53 -3.1M-5.46 3.1L-1.74 -3.1M-2.67 3.1L1.05 -3.1M0.12 3.1L3.84 -3.1M2.91 3.1L6.63 -3.1M5.7 3.1L9.42 -3.1" stroke="#2d000a" stroke-opacity="0.32" stroke-width="0.74"/><path d="M-7.74 -0.31L-6.81 -2.33M-4.95 -0.31L-4.02 -2.33M-2.16 -0.31L-1.23 -2.33M0.63 -0.31L1.56 -2.33M3.42 -0.31L4.35 -2.33M6.21 -0.31L7.14 -2.33M9 -0.31L9.93 -2.33" stroke="#ffe1e6" stroke-opacity="0.16" stroke-width="0.43"/></g></g>
+</defs>
+<use href="#kup" x="30" y="10"/>
+<use href="#kup" x="40" y="10"/>
+<use href="#kup" x="50" y="10"/>
+<use href="#kup" x="20" y="20"/>
+<use href="#cup" x="30" y="20"/>
+<use href="#kup" x="40" y="20"/>
+<use href="#cup" x="50" y="20"/>
+<use href="#kup" x="60" y="20"/>
+<use href="#rup" x="20" y="30"/>
+<use href="#rup" x="30" y="30"/>
+<use href="#kup" x="40" y="30"/>
+<use href="#rup" x="50" y="30"/>
+<use href="#rup" x="60" y="30"/>
+<use href="#rup" x="10" y="40"/>
+<use href="#kup" x="20" y="40"/>
+<use href="#rup" x="30" y="40"/>
+<use href="#kup" x="40" y="40"/>
+<use href="#rup" x="50" y="40"/>
+<use href="#kup" x="60" y="40"/>
+<use href="#rup" x="70" y="40"/>
+<use href="#rup" x="10" y="50"/>
+<use href="#rup" x="20" y="50"/>
+<use href="#rup" x="30" y="50"/>
+<use href="#kup" x="40" y="50"/>
+<use href="#rup" x="50" y="50"/>
+<use href="#rup" x="60" y="50"/>
+<use href="#rup" x="70" y="50"/>
+<use href="#rup" x="10" y="60"/>
+<use href="#kup" x="20" y="60"/>
+<use href="#rup" x="30" y="60"/>
+<use href="#kup" x="40" y="60"/>
+<use href="#rup" x="50" y="60"/>
+<use href="#kup" x="60" y="60"/>
+<use href="#rup" x="70" y="60"/>
+<use href="#rup" x="20" y="70"/>
+<use href="#rup" x="30" y="70"/>
+<use href="#kup" x="40" y="70"/>
+<use href="#rup" x="50" y="70"/>
+<use href="#rup" x="60" y="70"/>
+<use href="#kdown" x="30" y="10"/>
+<use href="#kdown" x="40" y="10"/>
+<use href="#kdown" x="50" y="10"/>
+<use href="#kdown" x="20" y="20"/>
+<use href="#cdown" x="30" y="20"/>
+<use href="#kdown" x="40" y="20"/>
+<use href="#cdown" x="50" y="20"/>
+<use href="#kdown" x="60" y="20"/>
+<use href="#rdown" x="20" y="30"/>
+<use href="#rdown" x="30" y="30"/>
+<use href="#kdown" x="40" y="30"/>
+<use href="#rdown" x="50" y="30"/>
+<use href="#rdown" x="60" y="30"/>
+<use href="#rdown" x="10" y="40"/>
+<use href="#kdown" x="20" y="40"/>
+<use href="#rdown" x="30" y="40"/>
+<use href="#kdown" x="40" y="40"/>
+<use href="#rdown" x="50" y="40"/>
+<use href="#kdown" x="60" y="40"/>
+<use href="#rdown" x="70" y="40"/>
+<use href="#rdown" x="10" y="50"/>
+<use href="#rdown" x="20" y="50"/>
+<use href="#rdown" x="30" y="50"/>
+<use href="#kdown" x="40" y="50"/>
+<use href="#rdown" x="50" y="50"/>
+<use href="#rdown" x="60" y="50"/>
+<use href="#rdown" x="70" y="50"/>
+<use href="#rdown" x="10" y="60"/>
+<use href="#kdown" x="20" y="60"/>
+<use href="#rdown" x="30" y="60"/>
+<use href="#kdown" x="40" y="60"/>
+<use href="#rdown" x="50" y="60"/>
+<use href="#kdown" x="60" y="60"/>
+<use href="#rdown" x="70" y="60"/>
+<use href="#rdown" x="20" y="70"/>
+<use href="#rdown" x="30" y="70"/>
+<use href="#kdown" x="40" y="70"/>
+<use href="#rdown" x="50" y="70"/>
+<use href="#rdown" x="60" y="70"/>
 </svg>

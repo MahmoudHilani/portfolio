@@ -50,9 +50,6 @@ export const metadata: Metadata = {
     images: [LINK_PREVIEW],
     creator: "@MahmoodHilani",
   },
-  icons: {
-    icon: "/icon.svg",
-  },
 };
 
 export const viewport: Viewport = {
