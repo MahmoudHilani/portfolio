@@ -3,10 +3,10 @@
 
 export const DOT_CSS_PIXELS = 2;
 
-const INK = [17 / 255, 17 / 255, 15 / 255];
-const PAPER = [240 / 255, 239 / 255, 233 / 255];
+export const INK = [17 / 255, 17 / 255, 15 / 255];
+export const PAPER = [240 / 255, 239 / 255, 233 / 255];
 
-function bayerValues(size: number) {
+export function bayerValues(size: number) {
   let matrix = [
     [0, 2],
     [3, 1],
@@ -38,7 +38,7 @@ const FRAGMENT = `#version 300 es
 precision highp float;
 
 uniform sampler2D uPlate;
-uniform vec2 uCells;
+uniform vec2 uCells, uOrigin;
 uniform vec3 uLight;
 uniform float uIntro, uLens, uPhase;
 uniform vec3 uInk, uPaper;
@@ -75,7 +75,7 @@ void main() {
   vec3 tone = texture(uPlate, uv - (uv - uLight.xy) * spot * uLens).rgb;
   // The reveal's noise is the costliest part of the print; once it has
   // played there is nothing left to reveal.
-  if (uIntro < 1.) tone *= front(uv, vec2(.5, .42), uIntro, aspect);
+  if (uIntro < 1.) tone *= front(uv, uOrigin, uIntro, aspect);
 
   // The light lifts what is already on the dark stage.
   tone += spot * .3 * dot(tone, vec3(.2126, .7152, .0722));
@@ -104,6 +104,8 @@ type Frame = {
   light: readonly [number, number, number];
   lens: number;
   phase: number;
+  // Where the reveal grows from, as a fraction of the scene. Defaults to just above centre.
+  origin?: readonly [number, number];
 };
 
 export class PrintEngine {
@@ -163,6 +165,7 @@ export class PrintEngine {
     gl.uniform3fv(this.at("uInk"), INK);
     gl.uniform3fv(this.at("uPaper"), PAPER);
     gl.uniform1i(this.at("uPlate"), 0);
+    gl.uniform2f(this.at("uOrigin"), 0.5, 0.42);
   }
 
   private at(name: string) {
@@ -206,6 +209,7 @@ export class PrintEngine {
     gl.uniform3fv(this.at("uLight"), frame.light);
     gl.uniform1f(this.at("uLens"), frame.lens);
     gl.uniform1f(this.at("uPhase"), frame.phase);
+    if (frame.origin) gl.uniform2fv(this.at("uOrigin"), frame.origin);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 }

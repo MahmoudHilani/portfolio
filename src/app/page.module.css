@@ -1,0 +1,156 @@
+.page {
+  --ink: #2a221c;
+  --thread: #a8142b;
+
+  display: flex;
+  flex-direction: column;
+  /* One screen, never scrolled: the spacing below shrinks to fit short phones. */
+  height: 100dvh;
+  overflow: hidden;
+  /* The râu is 31 stitches across, plus a stitch of bare linen either side. */
+  --across: 33;
+  /* One stitch, shared by the râu, the ladybird and the flag. */
+  --cell: 6px;
+  color: var(--ink);
+}
+
+/* Safari can sample the solid canvas color without the texture. */
+:global(html):has(.page):not(:has(.theatre)) {
+  overflow: hidden;
+  overscroll-behavior: none;
+  --linen: #ede4cf;
+  background-color: var(--linen);
+  /* Linen: fine warp and weft threads over a slightly uneven ground. */
+  background-image:
+    var(--edge-blend, none),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='w'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.015 0.9' numOctaves='2' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.42 0 0 0 0 0.33 0 0 0 0 0.2 0 0 0 0.55 -0.18'/%3E%3C/filter%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9 0.015' numOctaves='2' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 0.98 0 0 0 0 0.93 0 0 0 0.5 -0.16'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23w)'/%3E%3Crect width='256' height='256' filter='url(%23f)'/%3E%3C/svg%3E"),
+    radial-gradient(ellipse at 30% 20%, #f7f1e2, var(--linen) 60%);
+}
+
+/* Blend into the browser tint where iOS clips the page background. */
+@supports (-webkit-touch-callout: none) {
+  :global(html):has(.page) {
+    --edge-blend: linear-gradient(
+      var(--linen), transparent min(8dvh, 56px),
+      transparent calc(100% - min(4dvh, 32px)), var(--linen)
+    );
+  }
+}
+
+.note {
+  position: relative;
+  isolation: isolate;
+  width: 100%;
+  max-width: 34rem;
+  margin: 0 auto;
+  padding: clamp(16px, 20dvh - 60px, 160px) max(24px, env(safe-area-inset-right)) clamp(12px, 4dvh, 48px)
+    max(24px, env(safe-area-inset-left));
+  /* Shrinks on short phones so the page still fits one screen. */
+  font-size: min(clamp(1.125rem, 1rem + 0.5vw, 1.375rem), 2.5dvh);
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+}
+
+.note h1 {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+  font: inherit;
+  font-weight: 600;
+  margin-bottom: 0.75em;
+}
+
+/* Its stitch of bare linen hangs outside the line, so the ladybird itself
+   lines up with the text. */
+.mark {
+  margin: calc(-1 * var(--cell));
+}
+
+.note p + p {
+  margin-top: 1.25em;
+}
+
+.note a {
+  color: inherit;
+  text-decoration: none;
+  /* Room for the running stitch drawn underneath (see Underlines). */
+  padding-bottom: 0.3em;
+}
+
+/* The canvas the underlines are stitched on, behind the text. */
+.underlines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.note a:hover {
+  color: var(--thread);
+}
+
+.place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5em;
+  margin-top: 0.5em;
+}
+
+.nowrap {
+  white-space: nowrap;
+}
+
+.rau {
+  position: relative;
+  margin-top: auto;
+  /* Lifted off the bottom edge so it doesn't sit on the browser toolbar. */
+  margin-bottom: max(clamp(12px, 10dvh - 30px, 84px), env(safe-area-inset-bottom));
+  flex: none;
+  height: calc(var(--across) * var(--cell));
+}
+
+.rau canvas {
+  position: absolute;
+  inset: 0;
+}
+
+/* Short phones: smaller stitches. */
+@media (max-height: 740px) {
+  .page {
+    --cell: 5px;
+  }
+}
+
+@media (max-height: 620px) {
+  .page {
+    --cell: 4px;
+  }
+}
+
+/* Wide screens: the râu stands beside the text, full height, like a sleeve stripe. */
+@media (min-width: 900px) {
+  .page {
+    --cell: 8px;
+    flex-direction: row;
+    justify-content: center;
+    gap: clamp(48px, 8vw, 140px);
+  }
+
+  .note {
+    flex: 0 1 34rem;
+    margin: 0;
+    font-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+  }
+
+  .rau {
+    position: sticky;
+    top: 0;
+    flex: none;
+    width: calc(var(--across) * var(--cell));
+    height: 100dvh;
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+}

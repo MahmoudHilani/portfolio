@@ -21,12 +21,13 @@ const acts: Act[] = [
 
 const INTRO_MS = 1700;
 const SHIMMER_MS = 150;
+const PAINT_GAP_MS = 120;
 const PHONE_DOT_CSS_PIXELS = 1.5;
 // On a phone the projects print finer than the hero, so their smaller type
 // stays legible on a narrow screen.
 const PHONE_SCENE_DOT_CSS_PIXELS = 1;
 
-const EMAIL = "mahmoudhilani18@gmail.com";
+const EMAIL = "hilanimahmoud@icloud.com";
 const PAPER_COLOR = "#f0efe9";
 const INK_COLOR = "#11110f";
 
@@ -78,7 +79,9 @@ function placeHit(element: HTMLElement | null, hit: Rect | undefined) {
   element.style.height = `${hit.h}px`;
 }
 
-export function Theatre() {
+// `origin` is the point on screen the hero is revealed from, such as where a
+// visitor clicked to get here.
+export function Theatre({ origin }: { origin?: { x: number; y: number } }) {
   const sceneRefs = useRef(new Map<string, HTMLCanvasElement>());
   const hitRefs = useRef(new Map<string, HTMLElement>());
   const openRef = useRef<Work | null>(null);
@@ -123,6 +126,7 @@ export function Theatre() {
     // The browser's bars and the strip behind them take the colour of the
     // scene in view, so paper scenes don't sit between two black bands.
     const themeMeta = document.querySelector('meta[name="theme-color"]');
+    const themeBefore = themeMeta?.getAttribute("content");
     let tint = "";
     const setTint = (color: string) => {
       if (color === tint) return;
@@ -136,7 +140,11 @@ export function Theatre() {
 
     const pictures = new Map<string, HTMLImageElement[]>();
     const films = new Map<string, { scene: Scene; at: number; lastAt: number }>();
-    const state = { intro: calm ? 1 : 0, strength: 0, phase: 0, lastPhaseAt: 0, lastAt: 0 };
+    const state = { intro: calm ? 1 : 0, strength: 0, phase: 0, lastPhaseAt: 0, lastAt: 0, lastPaintAt: 0 };
+    const heroBounds = first.getBoundingClientRect();
+    const revealFrom = origin
+      ? ([(origin.x - heroBounds.left) / heroBounds.width, (origin.y - heroBounds.top) / heroBounds.height] as const)
+      : undefined;
     const pointer = { x: 0.62, y: 0.46, clientX: 0, clientY: 0, used: false };
 
     const print = (id: string) => {
@@ -148,6 +156,7 @@ export function Theatre() {
           light: [pointer.x, pointer.y, state.strength],
           lens: calm ? 0 : 0.03,
           phase: state.phase,
+          origin: revealFrom,
         });
         return;
       }
@@ -203,6 +212,7 @@ export function Theatre() {
       placeHit(hitRefs.current.get("contact") ?? null, hit);
     };
 
+    const backlog: (() => void)[] = [];
     const paintAll = () => {
       if (!portrait) return;
       const heroView = readViewport(first, [DOT_CSS_PIXELS, PHONE_DOT_CSS_PIXELS]);
@@ -221,8 +231,10 @@ export function Theatre() {
         canvas.style.height = `${size.height}px`;
       }
       upload("name", paintHero(heroView, portrait).canvas);
-      works.forEach(paintWork);
-      paintContactPlate();
+      // Only the hero paints now. The rest wait their turn in the tick, one
+      // per frame once the intro has played, so the reveal never stutters.
+      backlog.length = 0;
+      backlog.push(...works.map((work) => () => paintWork(work)), paintContactPlate);
     };
 
     // Scenes near the screen load their pictures and flip their films ahead
@@ -300,13 +312,28 @@ export function Theatre() {
         changed.add("name");
       }
 
-      if (!calm) {
-        for (const film of films.values()) {
-          const paint = film.scene.unpainted?.shift();
-          if (!paint) continue;
-          film.scene.plates.push(paint());
-          break;
+      // Painting a scene costs a frame, so heavy paints wait for the intro,
+      // then come spaced out, and a film's later frames only paint once the
+      // film is near the screen.
+      let painted = false;
+      if (state.intro >= 1 && now - state.lastPaintAt >= PAINT_GAP_MS) {
+        const next = backlog.shift();
+        if (next) {
+          next();
+          painted = true;
+        } else if (!calm) {
+          for (const id of near) {
+            const paint = films.get(id)?.scene.unpainted?.shift();
+            if (!paint) continue;
+            films.get(id)!.scene.plates.push(paint());
+            painted = true;
+            break;
+          }
         }
+        if (painted) state.lastPaintAt = now;
+      }
+
+      if (!calm) {
 
         for (const id of near) {
           const film = films.get(id);
@@ -352,7 +379,7 @@ export function Theatre() {
         // Only the first scene holds up the curtain.
         terrain = await loadImage("/footer-terrain.webp");
         if (disposed) return;
-        paintContactPlate();
+        if (!backlog.includes(paintContactPlate)) backlog.push(paintContactPlate);
       } catch {
         if (!disposed) setStage("flat");
       }
@@ -386,8 +413,9 @@ export function Theatre() {
       for (const canvas of printed) canvas.removeEventListener("webglcontextlost", onLost);
       document.documentElement.style.removeProperty("background-color");
       document.body.style.removeProperty("background-color");
-      themeMeta?.setAttribute("content", INK_COLOR);
+      if (themeBefore) themeMeta?.setAttribute("content", themeBefore);
     };
+    // The reveal point only matters for the first print.
   }, []);
 
   const show = useCallback((work: Work | null) => {

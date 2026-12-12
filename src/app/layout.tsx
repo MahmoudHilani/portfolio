@@ -9,7 +9,7 @@ export const metadata: Metadata = {
     template: "%s | Mahmoud Hilani",
   },
   description:
-    "I dithered my own face instead of writing a bio.",
+    "I automate boring businesses, starting with my own.",
   keywords: [
     "Mahmoud Hilani",
     "software engineer",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     siteName: "Mahmoud Hilani",
     title: "Mahmoud's portfolio",
     description:
-      "I dithered my own face instead of writing a bio.",
+      "I automate boring businesses, starting with my own.",
     images: [
       {
         url: "https://www.mahmoudhilani.com/og-preview",
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Mahmoud's portfolio",
     description:
-      "I dithered my own face instead of writing a bio.",
+      "I automate boring businesses, starting with my own.",
     images: [
       {
         url: "https://www.mahmoudhilani.com/og-preview.png",
@@ -61,10 +61,7 @@ export const metadata: Metadata = {
   },
 };
 
-// Tint the browser chrome (the status bar around the notch) to match the hero,
-// and let the page draw beneath Safari's floating toolbar.
 export const viewport: Viewport = {
-  themeColor: "#11110f",
   viewportFit: "cover",
 };
 
@@ -83,7 +80,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`dark scrollbar-none ${bricolage.variable} ${bricolage.className}`}
+      className={`scrollbar-none ${bricolage.variable} ${bricolage.className}`}
     >
       <body>
         <script

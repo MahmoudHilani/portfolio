@@ -1,12 +1,11 @@
 // One painter per project. Each scene is drawn from that project's own
 // material and may be a short film: a list of plates the stage flips through.
 
-import type { Art, Shot, Work } from "@/lib/works";
+import type { Art, Work } from "@/lib/works";
 import {
   ASCENT,
   DISPLAY_TYPE,
   drawLine,
-  findSky,
   fitSize,
   INK_TYPE,
   lineBreaks,
@@ -39,7 +38,6 @@ const SOLID_WHITE = ["rgb(255,255,255)", "rgb(214,214,214)"] as const;
 export const isLive = (art: Art) => art.kind === "specimens";
 
 export function imagesFor(art: Art) {
-  if (art.kind === "flipbook") return art.shots.map((shot) => shot.src);
   return art.kind === "footage" || art.kind === "specimens" ? art.frames : [];
 }
 
@@ -74,14 +72,6 @@ function drawTitle(
   });
 }
 
-// Holds the type on solid ink where moving pictures would otherwise run under it.
-function scrim(context: Context, view: Viewport, { top }: Title) {
-  const fade = context.createLinearGradient(0, top - view.height * 0.16, 0, top + 18);
-  fade.addColorStop(0, "rgba(0,0,0,0)");
-  fade.addColorStop(1, "rgba(0,0,0,1)");
-  context.fillStyle = fade;
-  context.fillRect(0, top - view.height * 0.16, view.width, view.height);
-}
 
 function regrade(
   canvas: HTMLCanvasElement,
@@ -266,208 +256,6 @@ function specimens(view: Viewport, work: Work, images: HTMLImageElement[]): Scen
   return { plates: [{ canvas, paper: false }], interval: 32, hit: hitAll(view), live: paint };
 }
 
-// The runner stays pinned in one spot while the level changes around him.
-// Every shot shares one scale, large enough that each still covers the stage
-// once pinned, and one window, so the frame's edges hold still too.
-function flipbook(view: Viewport, work: Work, shots: Shot[], images: HTMLImageElement[]): Scene {
-  const { width: w, height: h } = view;
-  const pinX = view.portrait ? w / 2 : w * 0.77;
-  const pinY = h * 0.4;
-  const scale = Math.max(
-    ...shots.map(({ runner: [x, y], hud = 0 }, index) => {
-      const { naturalWidth, naturalHeight } = images[index];
-      return Math.max(
-        pinY / (y - hud),
-        (h - pinY) / (naturalHeight - y),
-        view.portrait ? Math.max(pinX / x, (w - pinX) / (naturalWidth - x)) : 0,
-      );
-    }),
-  );
-  // Whole dots inside every shot: a dot half over an edge blends the sky
-  // with black, misses the key and prints as a hairline border.
-  const dot = w / view.cols;
-  const left = Math.ceil(Math.max(...shots.map(({ runner: [x] }) => pinX - x * scale)) / dot) * dot;
-  const right =
-    Math.floor(
-      Math.min(...shots.map(({ runner: [x] }, index) => pinX + (images[index].naturalWidth - x) * scale)) / dot,
-    ) * dot;
-
-  return film(images, 760, view, (image, index) => {
-    const { canvas, context } = surface(view, "#000");
-    const title = layoutTitle(context, view, work.title, view.portrait ? 1 : 0.56);
-    const { runner: [x, y], hud = 0 } = shots[index];
-    const top = pinY - y * scale;
-    context.save();
-    context.beginPath();
-    const clipTop = Math.ceil((top + hud * scale) / dot) * dot;
-    context.rect(left, clipTop, right - left, h - clipTop);
-    context.clip();
-    context.drawImage(image, pinX - x * scale, top, image.naturalWidth * scale, image.naturalHeight * scale);
-    context.restore();
-
-    const printed = context.getImageData(0, 0, canvas.width, canvas.height);
-    const sky = findSky(printed.data);
-    const { data } = printed;
-    for (let i = 0; i < data.length; i += 4) {
-      const isSky =
-        sky &&
-        Math.abs(data[i] - sky[0]) < 14 &&
-        Math.abs(data[i + 1] - sky[1]) < 14 &&
-        Math.abs(data[i + 2] - sky[2]) < 14;
-      const luma = data[i] * 0.2126 + data[i + 1] * 0.7152 + data[i + 2] * 0.0722;
-      const toned = isSky ? 0 : Math.max(0, (luma - 127.5) * 1.3 + 127.5);
-      data[i] = data[i + 1] = data[i + 2] = toned;
-    }
-    context.putImageData(printed, 0, 0);
-
-    if (!view.portrait) {
-      // Feathers the window's vertical edges into the stage.
-      const feather = (right - left) * 0.14;
-      for (const [from, to] of [[left, left + feather], [right, right - feather]]) {
-        const fade = context.createLinearGradient(from, 0, to, 0);
-        fade.addColorStop(0, "rgba(0,0,0,1)");
-        fade.addColorStop(1, "rgba(0,0,0,0)");
-        context.fillStyle = fade;
-        context.fillRect(Math.min(from, to), 0, feather, h);
-      }
-    } else {
-      scrim(context, view, title);
-    }
-    drawTitle(context, view, title, SOLID_WHITE);
-    return { canvas, paper: false };
-  });
-}
-
-// Lucide's outlines, drawn on their 24 unit grid.
-const ICONS = {
-  paperclip: [
-    "M13.234 20.252 21 12.3",
-    "m16 6-8.414 8.586a2 2 0 0 0 0 2.828 2 2 0 0 0 2.828 0l8.414-8.586a4 4 0 0 0 0-5.656 4 4 0 0 0-5.656 0l-8.415 8.585a6 6 0 1 0 8.486 8.486",
-  ],
-  mic: ["M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z", "M19 10v2a7 7 0 0 1-14 0v-2", "M12 19v3"],
-  arrowUp: ["m5 12 7-7 7 7", "M12 19V5"],
-};
-
-function drawIcon(context: Context, paths: string[], x: number, y: number, size: number, color: string) {
-  context.save();
-  context.translate(x, y);
-  context.scale(size / 24, size / 24);
-  context.lineWidth = 2.8;
-  context.lineCap = "round";
-  context.lineJoin = "round";
-  context.strokeStyle = color;
-  for (const path of paths) context.stroke(new Path2D(path));
-  context.restore();
-}
-
-// The assistant's empty chat, waiting for a question, printed on paper so
-// it stands apart from the dark scenes either side. Flat mid-grey prints as
-// one solid level, so the quiet parts stay crisp instead of breaking into dots.
-function chat(view: Viewport, work: Work): Scene {
-  const probe = surface(view, "#fff");
-  const title = layoutTitle(probe.context, view, work.title);
-  const band = Math.max(view.gutter, 24);
-  const roomH = title.top - band * 2;
-  const grey = "rgb(128,128,128)";
-  const headingType = { weight: 600, track: -0.03 };
-  const hintType = { weight: 600, track: -0.01 };
-
-  const layout = (cardW: number) => {
-    const pad = cardW * (view.portrait ? 0.07 : 0.055);
-    const heading = cardW * (view.portrait ? 0.11 : 0.075);
-    const hint = Math.max(view.compact ? 18 : 26, cardW * 0.036);
-    const icon = Math.max(26, hint * 1.35);
-    const send = icon * 1.7;
-    const composerH = pad * 0.8 + hint + pad * 1.1 + send + pad * 0.5;
-    const cardH = pad + heading * 0.9 + pad * 0.9 + composerH + pad * 0.6;
-    return { cardW, pad, heading, hint, icon, send, composerH, cardH };
-  };
-  let card = layout(Math.min(view.width - view.gutter * 2, view.portrait ? Infinity : view.width * 0.56));
-  if (card.cardH > roomH) card = layout((card.cardW * roomH) / card.cardH);
-  const { cardW, pad, heading, hint, icon, send, composerH, cardH } = card;
-  const x = (view.width - cardW) / 2;
-  const y = band + (roomH - cardH) / 2;
-  const inset = pad * 0.6;
-  const composerX = x + inset;
-  const composerY = y + pad + heading * 0.9 + pad * 0.9;
-  const composerW = cardW - inset * 2;
-  const textX = composerX + pad * 0.6;
-  const hintTop = composerY + pad * 0.8;
-  const iconsY = composerY + composerH - pad * 0.5 - send / 2;
-
-  const plate = (caret: boolean) => {
-    const { canvas, context } = surface(view, "#fff");
-    context.fillStyle = "rgb(214,214,214)";
-    context.beginPath();
-    context.roundRect(x, y, cardW, cardH, pad * 1.1);
-    context.fill();
-    drawLine(context, view, "How can I help?", x + pad, y + pad + heading * ASCENT, heading, headingType, PRINTED_TONES);
-
-    context.fillStyle = "#fff";
-    context.beginPath();
-    context.roundRect(composerX, composerY, composerW, composerH, pad * 0.7);
-    context.fill();
-    const caretW = Math.max(2, hint * 0.09);
-    if (caret) {
-      context.fillStyle = "#000";
-      context.fillRect(textX, hintTop - hint * 0.08, caretW, hint * 1.16);
-    }
-    drawLine(context, view, "Ask about your documents", textX + caretW * 3, hintTop + hint * ASCENT, hint, hintType, [grey, grey]);
-
-    drawIcon(context, ICONS.paperclip, textX - icon * 0.1, iconsY - icon / 2, icon, grey);
-    drawIcon(context, ICONS.mic, textX + icon * 1.4, iconsY - icon / 2, icon, grey);
-    const sendX = composerX + composerW - pad * 0.5 - send / 2;
-    context.fillStyle = "#000";
-    context.beginPath();
-    context.arc(sendX, iconsY, send / 2, 0, Math.PI * 2);
-    context.fill();
-    drawIcon(context, ICONS.arrowUp, sendX - icon * 0.45, iconsY - icon * 0.45, icon * 0.9, "#fff");
-
-    drawTitle(context, view, title, PRINTED_TONES);
-    return { canvas, paper: true };
-  };
-  return { plates: [plate(true), plate(false)], interval: 530, hit: hitAll(view) };
-}
-
-function calendar(
-  view: Viewport,
-  work: Work,
-  year: number,
-  month: number,
-  events: number[][],
-): Scene {
-  const probe = surface(view, "#000");
-  const title = layoutTitle(probe.context, view, work.title);
-  const band = Math.max(view.gutter, 24);
-  const firstDay = (new Date(Date.UTC(year, month, 1)).getUTCDay() + 6) % 7;
-  const days = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
-  const rows = Math.ceil((firstDay + days) / 7);
-  const gap = view.portrait ? 4 : 8;
-  const cellW = (view.width - view.gutter * 2 - gap * 6) / 7;
-  const cellH = (title.top - band - 22 - gap * (rows - 1)) / rows;
-  const numeral = Math.min(cellW * 0.56, cellH * 0.56);
-  const lit = new Set(events.flat());
-
-  const plates = events.map((active) => {
-    const { canvas, context } = surface(view, "#000");
-    for (let day = 1; day <= days; day += 1) {
-      const place = firstDay + day - 1;
-      const x = view.gutter + (place % 7) * (cellW + gap);
-      const y = band + Math.floor(place / 7) * (cellH + gap);
-      const bright = active.includes(day);
-      if (lit.has(day)) {
-        context.fillStyle = bright ? "#fff" : "rgb(112,112,112)";
-        context.fillRect(x, y, cellW, cellH);
-      }
-      const tone = lit.has(day) ? "rgb(0,0,0)" : "rgb(120,120,120)";
-      drawLine(context, view, String(day), x + cellW * 0.1, y + numeral * 1.02, numeral, DISPLAY_TYPE, [tone, tone]);
-    }
-    drawTitle(context, view, title, SOLID_WHITE);
-    return { canvas, paper: false };
-  });
-  return { plates, interval: 1000, hit: hitAll(view) };
-}
-
 type TreeNode = { label: string; children: number[] };
 
 // The syntax tree of `let add = fn(a, b) { a + b }; add(19, 23)`, by node.
@@ -622,12 +410,6 @@ export function paintScene(
       return footage(view, work, images, art.focusX);
     case "specimens":
       return specimens(view, work, images);
-    case "flipbook":
-      return flipbook(view, work, art.shots, images);
-    case "chat":
-      return chat(view, work);
-    case "calendar":
-      return calendar(view, work, art.year, art.month, art.events);
     case "tree":
       return tree(view, work);
     case "gates":

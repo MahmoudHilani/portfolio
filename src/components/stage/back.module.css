@@ -1,0 +1,24 @@
+.back {
+  position: absolute;
+  z-index: 1;
+  top: max(14px, env(safe-area-inset-top));
+  left: max(2.4vw, 14px, env(safe-area-inset-left));
+  display: flex;
+  padding: 8px 10px;
+  margin: -8px -10px;
+  transition: translate 0.2s;
+}
+
+.back:hover {
+  translate: -3px 0;
+}
+
+.back:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* Keep the printed dots square. */
+.arrow {
+  image-rendering: pixelated;
+}

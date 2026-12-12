@@ -228,7 +228,7 @@ export function lineBreaks(words: string[]): string[][] {
   ]);
 }
 
-function traceArrow(context: CanvasRenderingContext2D) {
+export function traceArrow(context: CanvasRenderingContext2D) {
   context.beginPath();
   context.moveTo(0, -0.028);
   context.lineTo(0.66, -0.058);
@@ -348,26 +348,4 @@ export function paintContact(view: Viewport, terrain: HTMLImageElement): Contact
 
   paint(0);
   return { canvas, hit, live: paint };
-}
-
-// Unity's flat sky would flood the stage with mid-grey dots, so it is keyed
-// out: the most common flat mid-grey in the frame, wherever it falls.
-export function findSky(data: Uint8ClampedArray) {
-  const counts = new Map<number, number>();
-  for (let i = 0; i < data.length; i += 4) {
-    const [r, g, b] = [data[i], data[i + 1], data[i + 2]];
-    const grey = Math.abs(r - g) < 6 && Math.abs(g - b) < 6;
-    if (!grey || r < 90 || r > 205) continue;
-    const key = (r << 16) | (g << 8) | b;
-    counts.set(key, (counts.get(key) ?? 0) + 1);
-  }
-  let sky = -1;
-  let most = data.length / 4 / 40; // A sliver of grey isn't sky.
-  for (const [key, count] of counts) {
-    if (count > most) {
-      most = count;
-      sky = key;
-    }
-  }
-  return sky < 0 ? null : ([sky >> 16, (sky >> 8) & 255, sky & 255] as const);
 }
