@@ -2,6 +2,14 @@ import type { Metadata, Viewport } from "next";
 import { Bricolage_Grotesque } from "next/font/google";
 import "./globals.css";
 
+// On www so crawlers get the image directly, without the apex's redirect.
+const LINK_PREVIEW = {
+  url: "https://www.mahmoudhilani.com/link-preview.jpg",
+  width: 1200,
+  height: 630,
+  alt: "Mahmoud Hilani. I automate boring businesses, starting with my own. A cross-stitched ladybird and a band of red and black Moldovan embroidery on linen.",
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL("https://mahmoudhilani.com"),
   title: {
@@ -32,28 +40,14 @@ export const metadata: Metadata = {
     title: "Mahmoud's portfolio",
     description:
       "I automate boring businesses, starting with my own.",
-    images: [
-      {
-        url: "https://www.mahmoudhilani.com/og-preview",
-        width: 1200,
-        height: 630,
-        alt: "Mahmoud Hilani",
-      },
-    ],
+    images: [LINK_PREVIEW],
   },
   twitter: {
     card: "summary_large_image",
     title: "Mahmoud's portfolio",
     description:
       "I automate boring businesses, starting with my own.",
-    images: [
-      {
-        url: "https://www.mahmoudhilani.com/og-preview.png",
-        width: 1200,
-        height: 630,
-        alt: "Mahmoud Hilani",
-      },
-    ],
+    images: [LINK_PREVIEW],
     creator: "@MahmoodHilani",
   },
   icons: {
@@ -91,7 +85,7 @@ export default function RootLayout({
               "@type": "Person",
               name: "Mahmoud Hilani",
               url: "https://mahmoudhilani.com",
-              image: "https://mahmoudhilani.com/og-preview.png",
+              image: LINK_PREVIEW.url,
               jobTitle: "Software Engineer",
               address: {
                 "@type": "PostalAddress",
