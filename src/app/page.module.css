@@ -4,9 +4,8 @@
 
   display: flex;
   flex-direction: column;
-  /* One screen, never scrolled: the spacing below shrinks to fit short phones. */
-  height: 100dvh;
-  overflow: hidden;
+  min-height: 100dvh;
+  overflow-x: clip;
   /* The râu is 31 stitches across, plus a stitch of bare linen either side. */
   --across: 33;
   /* One stitch, shared by the râu, the ladybird and the flag. */
@@ -15,9 +14,7 @@
 }
 
 /* Safari can sample the solid canvas color without the texture. */
-:global(html):has(.page):not(:has(.theatre)) {
-  overflow: hidden;
-  overscroll-behavior: none;
+:global(html):has(.page, .linen):not(:has(.theatre)) {
   --linen: #ede4cf;
   background-color: var(--linen);
   /* Linen: fine warp and weft threads over a slightly uneven ground. */
@@ -67,7 +64,7 @@
 }
 
 .note p + p {
-  margin-top: 1.25em;
+  margin-top: clamp(.75em, 5dvh - 20px, 1.25em);
 }
 
 .note a {
