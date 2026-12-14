@@ -47,9 +47,6 @@ export default function Home() {
           .
         </p>
         <p>
-          My redesign of <a href="/lassa">Lassa Türkiye</a>.
-        </p>
-        <p>
           <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
           <br />
           <span className={styles.place}>
