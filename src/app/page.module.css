@@ -14,7 +14,7 @@
 }
 
 /* Safari can sample the solid canvas color without the texture. */
-:global(html):has(.page, .linen):not(:has(.theatre)) {
+:global(html):has(.page):not(:has(.theatre)) {
   --linen: #ede4cf;
   background-color: var(--linen);
   /* Linen: fine warp and weft threads over a slightly uneven ground. */

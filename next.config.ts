@@ -5,9 +5,15 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: ["dell-server.tail33e7ae.ts.net", "100.65.145.58"],
   // Keep next dev from rewriting AGENTS.md and CLAUDE.md.
   agentRules: false,
-  // The interpreter now runs in a sheet on the old page, at /bored.
   async redirects() {
-    return [{ source: "/interpreter", destination: "/bored#go-interpreter", permanent: true }];
+    return [
+      { source: "/interpreter", destination: "/bored#go-interpreter", permanent: true },
+      { source: "/lassa", destination: "/lasso", permanent: true },
+    ];
+  },
+  // Serve the standalone site directly, outside the portfolio's layout.
+  async rewrites() {
+    return [{ source: "/lasso", destination: "/lasso/index.html" }];
   },
 };
 
