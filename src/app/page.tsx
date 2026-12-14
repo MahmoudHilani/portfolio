@@ -47,7 +47,7 @@ export default function Home() {
           .
         </p>
         <p>
-          My redesign of <a href="/lasso">Lassa Türkiye</a>.
+          My redesign of <a href="/lassa">Lassa Türkiye</a>.
         </p>
         <p>
           <a href={`mailto:${EMAIL}`}>{EMAIL}</a>

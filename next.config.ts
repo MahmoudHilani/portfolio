@@ -8,12 +8,12 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [
       { source: "/interpreter", destination: "/bored#go-interpreter", permanent: true },
-      { source: "/lassa", destination: "/lasso", permanent: true },
+      { source: "/lasso", destination: "/lassa", permanent: false },
     ];
   },
   // Serve the standalone site directly, outside the portfolio's layout.
   async rewrites() {
-    return [{ source: "/lasso", destination: "/lasso/index.html" }];
+    return [{ source: "/lassa", destination: "/lassa/index.html" }];
   },
 };
 
