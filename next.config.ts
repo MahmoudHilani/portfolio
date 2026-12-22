@@ -11,9 +11,11 @@ const nextConfig: NextConfig = {
       { source: "/lasso", destination: "/lassa", permanent: false },
     ];
   },
-  // Serve the standalone site directly, outside the portfolio's layout.
+  // These standalone pages have their own layouts and assets.
   async rewrites() {
-    return [{ source: "/lassa", destination: "/lassa/index.html" }];
+    return ["lassa", "northeast", "miter", "peninsula", "sundry", "dws"].map(
+      (slug) => ({ source: `/${slug}`, destination: `/${slug}/index.html` }),
+    );
   },
 };
 
