@@ -349,9 +349,40 @@ footer a:focus-visible{outline-color:white}
 .flow{display:grid;grid-template-columns:minmax(0,.86fr) minmax(0,1.3fr) minmax(0,1.04fr);gap:22px;align-items:start}
 .col-head h2{font-size:21px;letter-spacing:-.02em;font-weight:750}
 .col-head h2 label{font:inherit;color:inherit}
-.msg{padding:20px 20px 22px}
-.msg .chips{margin:12px 0 16px;gap:6px}.msg .chip{padding:0 12px;min-height:38px}
+.msg{padding:20px 20px 22px;container-type:inline-size}
+.source-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;margin:12px 0 16px}
+.msg .chips{gap:6px}.msg .chip{padding:0 12px;min-height:38px}
 .msg .marked{--mlh:1.75}.msg .marked>*{font-size:16px}
+#sheetToggle{font-size:14px;min-height:44px;white-space:nowrap}
+#orderSheet{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.32;font-variant-numeric:tabular-nums}
+#orderSheet th,#orderSheet td{padding:10px 0;vertical-align:top;overflow-wrap:anywhere}
+#orderSheet thead th{padding-top:0;padding-bottom:7px;font-size:13px;font-weight:600;color:var(--muted)}
+#orderSheet tbody tr{border-top:1px solid var(--line)}
+#orderSheet tbody th{font-weight:600}
+#orderSheet th>div{display:grid;grid-template-columns:18px minmax(0,1fr);align-items:start;gap:8px}
+#orderSheet th>div>span:first-child{display:grid;place-items:center;height:18px;border-radius:50%;margin-top:1px;font-size:13px;font-weight:700}
+#orderSheet .unresolved{background:var(--mark-gap);color:#573100}
+#orderSheet .resolved{background:var(--accent)}
+#orderSheet .handled{background:var(--tint);color:var(--muted)}
+#orderSheet small{display:block;color:var(--muted);font-weight:450;font-size:12px;margin-top:3px}
+#orderSheet tr>:nth-child(2){text-align:right;white-space:nowrap;width:1%;padding-left:10px;font-weight:600}
+#orderSheet tr>:last-child{text-align:right;width:7.2em;padding-left:10px}
+#orderSheet .missing{color:var(--muted)}
+#orderSheet tbody tr:last-child>*{padding-bottom:0}
+.msg .raw-sheet .back{display:none}
+.msg .raw-sheet textarea{overflow-x:auto;white-space:pre;tab-size:8;font-family:monospace;padding-bottom:12px}
+@container (max-width:340px){
+ .msg .chip{padding-inline:9px}
+ #orderSheet{font-size:14px}
+ #orderSheet th>div{gap:6px}
+}
+@container (max-width:290px){
+ .msg .chips{gap:4px}
+ .msg .chip{padding-inline:5px;font-size:13px}
+ #sheetToggle{font-size:13px}
+ #orderSheet tr>:last-child{width:6.5em;padding-left:6px}
+ #orderSheet tr>:nth-child(2){padding-left:6px}
+}
 .check .col-head{padding:20px 4px 14px;display:flex;justify-content:space-between;align-items:center;gap:4px 14px;flex-wrap:wrap}
 #replyLink{display:none;color:var(--accent);font-size:15px;font-weight:600;text-underline-offset:4px}
 @media(max-width:1120px){
@@ -423,9 +454,16 @@ footer a:focus-visible{outline-color:white}
 </section>
 <div class="flow">
 <section class="msg sheet rise" aria-label="Customer's order">
-<div class="col-head"><h2><label for="orderText">Customer order</label></h2><a class="jump" href="#checkH">Order details ↓</a></div>
+<div class="col-head"><h2 id="orderHeading"><label for="orderText">Customer order</label></h2><a class="jump" href="#checkH">Order details ↓</a></div>
+<div class="source-bar">
 <div class="chips" id="samples" role="group" aria-label="Try another list"></div>
-<div class="marked"><div class="back" aria-hidden="true"></div><textarea id="orderText" rows="8" spellcheck="false" placeholder="Paste a list, one item per line"></textarea></div>
+<button type="button" class="link" id="sheetToggle" aria-controls="orderSheet orderEditor" hidden>Edit text</button>
+</div>
+<table id="orderSheet" aria-labelledby="orderHeading" hidden>
+<thead><tr><th scope="col">Product</th><th scope="col">Qty</th><th scope="col">Needed by</th></tr></thead>
+<tbody></tbody>
+</table>
+<div id="orderEditor" class="marked"><div class="back" aria-hidden="true"></div><textarea id="orderText" rows="8" spellcheck="false" placeholder="Paste a list, one item per line"></textarea></div>
 </section>
 <section class="check rise" style="--i:1" aria-labelledby="checkH">
 <div class="col-head"><h2 id="checkH">Order details</h2><a id="replyLink" href="#mailH">See reply ↓</a></div>
@@ -717,14 +755,19 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
 
   function parseTable(rows, delim) {
     var cells = rows.map(function (r) { return splitCells(r, delim).map(function (c) { return c.trim(); }); });
-    var head = cells[0], map = {}, hasHeader = false;
+    var head = cells[0], map = {};
     head.forEach(function (c, i) {
-      Object.keys(HEAD).forEach(function (k) { if (map[k] === undefined && c && !/^\d+$/.test(c) && HEAD[k].test(c)) { map[k] = i; hasHeader = true; } });
+      // "Item code" matches both patterns. A column can have only one role.
+      var key = Object.keys(HEAD).find(function (k) { return HEAD[k].test(c); });
+      if (key && map[key] === undefined) map[key] = i;
     });
+    var hasHeader = Object.keys(map).length > 0;
     var body = hasHeader ? cells.slice(1) : cells;
-    return body.filter(function (r) { return r.join("").trim(); }).map(function (r) {
+    var sheet = hasHeader && (map.desc !== undefined || map.code !== undefined) && (map.qty !== undefined || map.date !== undefined) ? [] : null;
+    var lines = body.filter(function (r) { return r.join("").trim(); }).map(function (r) {
       if (!hasHeader) return Object.assign(parseLine(r.join(" ")), {tableRow:r.join(delim)});
       var pick = function (k) { return map[k] === undefined ? "" : (r[map[k]] || ""); };
+      if (sheet) sheet.push({code:pick("code"), desc:pick("desc"), variant:pick("variant"), qty:pick("qty"), date:pick("date")});
       var text = [pick("code"), pick("desc"), pick("variant")].join(" ");
       var line = parseLine(text);
       line.tableRow = r.join(delim);
@@ -733,6 +776,7 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
       if (map.date !== undefined) { var dc = pick("date"); var fd = findDate(dc); line.date = dc ? (fd ? fd.value : dc) : ""; }
       return line;
     });
+    return {lines:lines, sheet:sheet};
   }
 
   // DWS asks trade customers for an Eircode up front, or whether they'll collect from Tallaght.
@@ -756,8 +800,7 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
     if (delim) {
       var tableRows = nonEmpty.filter(function (l) { return delim === "\t" ? l.indexOf("\t") >= 0 : (l.match(/,/g) || []).length >= 2; });
       nonEmpty.forEach(function (l) { if (tableRows.indexOf(l) < 0) order.ignored.push(l.trim()); });
-      order.lines = parseTable(tableRows, delim);
-      return order;
+      return Object.assign(order, parseTable(tableRows, delim));
     }
     var signedOff = false;
     nonEmpty.forEach(function (raw) {
@@ -961,7 +1004,7 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
 const SWATCH = { White: '#fff', Clear: 'linear-gradient(135deg,#fff 45%,#cfd8d6 45% 55%,#fff 55%)', Brown: '#7a4a2a', Grey: '#8f979b', Red: '#c8242b', Gold: 'linear-gradient(135deg,#f6dc8a,#b98a22)', Silver: 'linear-gradient(135deg,#f3f5f6,#9aa3a8)', Chrome: 'linear-gradient(135deg,#fff,#7f8b92 60%,#e8edf0)' };
 const TICK = '<svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.500 7.500l3 3 6-6.500"/></svg>';
 
-const state = { order: parseOrder(''), opened: null, uid: 0 };
+const state = { order: parseOrder(''), opened: null, uid: 0, editingSheet: false };
 const mail = mailBox(byId('reply'), byId('regen'));
 
 function lineHtml(l, i, iss) {
@@ -1001,6 +1044,42 @@ function spans(issues) {
 	return out;
 }
 
+function renderSource(issues) {
+	const { lines, sheet } = state.order;
+	const table = byId('orderSheet'), toggle = byId('sheetToggle'), editor = byId('orderEditor');
+	const showTable = !!sheet?.length && !state.editingSheet;
+	toggle.hidden = !sheet?.length;
+	toggle.textContent = showTable ? 'Edit text' : 'Done';
+	editor.hidden = showTable;
+	table.hidden = !showTable;
+	if (!showTable) {
+		table.tBodies[0].replaceChildren();
+		editor.classList.toggle('raw-sheet', !!sheet);
+		const text = byId('orderText');
+		if (sheet) {
+			// Leave tabs and clipboard data intact, even when a column is empty.
+			const widest = text.value.split(/[\t\n]/).reduce((n, c) => Math.max(n, c.length), 0);
+			text.style.tabSize = Math.min(48, widest + 2);
+		} else {
+			text.style.removeProperty('tab-size');
+			paintMarks(text, spans(new Map(lines.map((l, i) => [l, issues[i].length > 0]))));
+		}
+		return;
+	}
+	// Keep the customer's original cells intact when the user merges or edits order lines.
+	const pending = new Map(lines.map((l, i) => [l.row, issues[i].length > 0]));
+	const cell = (value) => value ? '<td>' + html(value) + '</td>' : '<td class="missing" aria-label="Missing">—</td>';
+	table.tBodies[0].innerHTML = sheet.map((row, i) => {
+		const status = !pending.has(i) ? '<span class="handled" role="img" aria-label="Removed or combined">–</span>'
+			: pending.get(i) ? '<span class="unresolved" role="img" aria-label="Needs checking">?</span>'
+			: '<span class="resolved" role="img" aria-label="Checked">' + TICK + '</span>';
+		const name = [row.desc, row.variant].filter(Boolean).join(', ');
+		const code = row.code && name ? '<small>' + html(row.code) + '</small>' : '';
+		return '<tr><th scope="row"><div>' + status + '<span>' + html(name || row.code || '—') + code + '</span></div></th>'
+			+ cell(row.qty) + cell(row.date) + '</tr>';
+	}).join('');
+}
+
 function reply() {
 	const text = buildReply(state.order, { signoff: 'Janine\nDWS Supplies' });
 	mail.set(text);
@@ -1016,7 +1095,7 @@ function reply() {
 function render() {
 	const o = state.order, issues = checkOrder(o), f = document.activeElement, li = f && f.closest && f.closest('.it');
 	byId('rows').innerHTML = o.lines.map((l, i) => lineHtml(l, i, issues[i])).join('') || '<li class="empty">No items yet. Paste a list or pick one of the examples.</li>';
-	paintMarks(byId('orderText'), spans(new Map(o.lines.map((l, i) => [l, issues[i].length > 0]))));
+	renderSource(issues);
 	byId('aside').hidden = !o.ignored.length;
 	byId('asideSum').textContent = o.ignored.length + (o.ignored.length === 1 ? ' line' : ' lines') + ' outside the product list';
 	byId('asideList').innerHTML = o.ignored.map((s) => '<li>' + html(s.replace(/\s+→.*$/, '')) + '</li>').join('');
@@ -1028,11 +1107,24 @@ function render() {
 	}
 }
 
-function fit() { const a = byId('orderText'); a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
+function fit() {
+	const a = byId('orderText');
+	if (byId('orderEditor').hidden) return;
+	a.style.height = 'auto';
+	a.style.height = a.scrollHeight + 'px';
+}
+byId('sheetToggle').addEventListener('click', () => {
+	state.editingSheet = !state.editingSheet;
+	renderSource(checkOrder(state.order));
+	fit();
+	if (state.editingSheet) byId('orderText').focus({ preventScroll: true });
+});
+byId('samples').addEventListener('click', () => { state.editingSheet = false; });
 function read() {
 	state.order = parseOrder(byId('orderText').value);
 	state.order.lines.forEach((l, i) => { l.id = 'L' + ++state.uid; l.row = i; });
 	state.opened = null;
+	if (!state.order.sheet) state.editingSheet = false;
 	byId('orderDate').value = state.order.orderDate;
 	byId('delivery').value = state.order.delivery;
 	mail.reset();
