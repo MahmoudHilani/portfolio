@@ -586,15 +586,15 @@ const H=[
  ["Q-24159","2026-05-09",CM,"battery","Ridgeline 18V battery, 5.0Ah","RDL-B1850","Ridgeline",{"Platform":"Ridgeline 18V","Voltage":"18V","Capacity":"5.0Ah"},3,109.00,"Grinder and impact driver"],
  ["Q-24188","2026-07-02",HB,"battery","Kestrel 36V battery, 4.0Ah","KST-PK3640","Kestrel",{"Platform":"Kestrel 36V","Voltage":"36V","Capacity":"4.0Ah"},2,96.50,""],
 
- ["Q-24131","2026-03-16",LV,"fastener","M8 × 25 mm socket cap screw, A2 stainless, box of 100","TMK-CAP-M8-25-A2","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"A2 stainless"},2,31.40,"Guard panels"],
- ["Q-24172","2026-06-12",LV,"fastener","M8 × 30 mm socket cap screw, A2 stainless, box of 100","TMK-CAP-M8-30-A2","Tamarack",{"Thread":"M8","Length":"30 mm","Material":"A2 stainless"},1,34.10,""],
- ["Q-24133","2026-03-20",PC,"fastener","M8 × 25 mm socket cap screw, A4 stainless, box of 100","TMK-CAP-M8-25-A4","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"A4 stainless"},1,44.60,"Outdoor railings"],
- ["Q-24193","2026-07-20",CM,"fastener","M8 × 25 mm socket cap screw, 12.9 black, box of 100","TMK-CAP-M8-25-129","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"12.9 alloy steel"},3,18.90,"Fixture plates"],
+ ["Q-24131","2026-03-16",LV,"fastener","M8 × 25 mm socket cap screw, A2 stainless","TMK-CAP-M8-25-A2","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"A2 stainless"},2,31.40,"Guard panels",100],
+ ["Q-24172","2026-06-12",LV,"fastener","M8 × 30 mm socket cap screw, A2 stainless","TMK-CAP-M8-30-A2","Tamarack",{"Thread":"M8","Length":"30 mm","Material":"A2 stainless"},1,34.10,"",100],
+ ["Q-24133","2026-03-20",PC,"fastener","M8 × 25 mm socket cap screw, A4 stainless","TMK-CAP-M8-25-A4","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"A4 stainless"},1,44.60,"Outdoor railings",100],
+ ["Q-24193","2026-07-20",CM,"fastener","M8 × 25 mm socket cap screw, 12.9 black","TMK-CAP-M8-25-129","Tamarack",{"Thread":"M8","Length":"25 mm","Material":"12.9 alloy steel"},3,18.90,"Fixture plates",100],
 
  ["Q-24117","2026-02-20",HB,"wheel","115 × 1.0 mm flat cutting disc for steel","CRV-CD-115-10","Corvane",{"Diameter":"115 mm","Thickness":"1.0 mm","Shape":"Flat","For cutting":"Mild steel"},50,1.45,"Mild steel"],
  ["Q-24168","2026-06-01",PC,"wheel","115 × 1.6 mm depressed-centre cutting disc for stainless","CRV-CD-115-16-Z","Corvane",{"Diameter":"115 mm","Thickness":"1.6 mm","Shape":"Depressed centre","For cutting":"Stainless"},25,2.35,"Stainless rail"],
  ["Q-24203","2026-08-11",RF,"wheel","125 × 1.0 mm flat cutting disc for steel","CRV-CD-125-10","Corvane",{"Diameter":"125 mm","Thickness":"1.0 mm","Shape":"Flat","For cutting":"Mild steel"},50,1.70,""]
-].map(r=>({id:r[0],date:r[1],customer:r[2],cat:r[3],desc:r[4],partNo:r[5],brand:r[6],specs:r[7],qty:r[8],price:r[9],notes:r[10]}));
+].map(r=>({id:r[0],date:r[1],customer:r[2],cat:r[3],desc:r[4],partNo:r[5],brand:r[6],specs:r[7],qty:r[8],price:r[9],notes:r[10],packSize:r[11]||1}));
 
 const EXAMPLES=[
  ["Bearing","Need 2 bearings for the conveyor tail pulley. 6205, sealed."],
@@ -685,11 +685,28 @@ function readSpecs(raw){
 }
 
 function readQty(raw){
-  const s=" "+raw.toLowerCase()+" ";
-  const m=s.match(/\b(?:need|qty:?|quantity:?|x)(?=\s*\d+\b(?!\s*(?:mm|cm|inch|V\b|Ah\b)))\s*(\d{1,5})\b/)||s.match(/\b(\d{1,5})\s*(?:pcs?|pieces|ea|each|units|boxes|bearings|belts|batteries|fittings|adaptors|adapters|discs|wheels|end ?mills|screws|bolts)\b/)||s.match(/\bbox(?:es)? of (\d{1,5})\b/)||s.match(/\b(\d{1,5})\s*x\b(?!\s*\d)/);
-  if(!m)return null;
-  const box=/\bbox(?:es)? of\b/.test(s)&&!/\b\d+\s*box/.test(s);
-  return {n:+m[1],label:box?"box of "+m[1]:m[1]};
+  const s=raw.toLowerCase().replace(/×/g,"x").replace(/(\d),(?=\d{3}\b)/g,"$1");
+  const explicit=s.match(/\b(?:qty|quantity)\s*[:=]?\s*(\d+)\b/);
+  const boxes=s.match(/\b(\d+)\s*(?:box|boxes)\b/);
+  if(explicit||boxes){
+    const m=explicit||boxes;
+    return Number.isSafeInteger(+m[1]) && +m[1]>0 ? {n:+m[1],boxes:!!boxes && boxes[1]===m[1]} : null;
+  }
+  // Strip product codes, dimensions and ratings before interpreting "need" or "x".
+  const countable=s.replace(/\b6[0-3]\d{2}(?:[-/]\w+)*\b|\b\d+(?:\.\d+)?\s*-?\s*(?:mm|cm|inch(?:es)?|v(?:olts?)?|a\.?h|flutes?|deg(?:rees)?)\b|\b\d+(?:\.\d+)?\s*(?:°|"|\/\d+)/g,"#");
+  const m=countable.match(/\b(\d+)\s*(?:pcs?|pieces|ea|each|units|bearings|belts|batteries|fittings|adaptors|adapters|discs|wheels|end ?mills|screws|bolts)\b/)
+    ||countable.match(/\b(?:need|x)\s*(\d+)\b(?![./-]\d)/)
+    ||countable.match(/^\s*(\d+)\s+(?:x\b|m\d+\b)/);
+  if(m&&Number.isSafeInteger(+m[1])&&+m[1]>0)return {n:+m[1],boxes:false};
+  return /\bbox of \d+\b/.test(s)?{n:1,boxes:true}:null;
+}
+
+function orderFor(r,qty){
+  if(!qty || (qty.boxes && r.packSize===1))return null;
+  const boxes=r.packSize>1, count=qty.boxes?qty.n:Math.ceil(qty.n/r.packSize);
+  const label=boxes?count+(count===1?" box":" boxes")+" of "+r.packSize:String(count);
+  const supplied=count*r.packSize;
+  return {count,label,extra:!qty.boxes&&supplied>qty.n?supplied-qty.n:0,supplied};
 }
 
 function readCategory(raw,facts){
@@ -750,11 +767,17 @@ function band(p){return p>=75?"Close on stated specs":p>=45?"Partial overlap":"L
 
 function analyze(input){
   const raw=String(input.request||"").trim();
-  const facts=readSpecs(raw);
-  const {cat,tie}=readCategory(raw,facts);
-  const req={raw,facts,cat,tie,account:String(input.account||"").trim(),words:words(raw),qty:readQty(raw)};
-  const scored=H.map(r=>scoreQuote(req,r)).filter(x=>x.pct>=20&&(!cat||x.r.cat===cat||x.pct>=60))
+  const tokens=raw.toUpperCase().match(/[A-Z0-9]+(?:-[A-Z0-9]+)*/g)||[];
+  const exact=H.filter(r=>tokens.includes(r.partNo));
+  const matched=exact.length===1?exact[0]:null;
+  const description=matched?raw.replace(new RegExp(matched.partNo,"i")," "):raw;
+  const facts=readSpecs(description);
+  const {cat,tie}=matched?{cat:matched.cat}:readCategory(raw,facts);
+  const req={raw,facts,cat,tie,account:String(input.account||"").trim(),words:words(description),qty:readQty(description)};
+  const scored=(matched?[matched]:H).map(r=>scoreQuote(req,r))
+    .filter(x=>matched||x.pct>=20&&(!cat||x.r.cat===cat||x.pct>=60))
     .sort((a,b)=>b.pct-a.pct||b.r.date.localeCompare(a.r.date)).slice(0,5);
+  if(matched && !scored[0].conflict)scored[0].pct=100;
   // The quotes we can't tell apart: no conflicts, within reach of the lead.
   const clean=scored.filter(x=>!x.conflict && (!cat || x.r.cat===cat));
   const lead=clean[0]||null;
@@ -780,13 +803,16 @@ function analyze(input){
   if(sz.some(f=>/mm$/.test(f.value))&&sz.some(f=>/in$/.test(f.value)))flags.push(["info","Gives both inch and metric sizes. Check which unit the part actually uses."]);
   if(cat==="endmill"&&facts.some(f=>f.key==="material"&&f.value==="stainless")&&/\bfor\b[^.]*stainless/.test(low))flags.push(["info","Stainless is what they're cutting, not what the tool is made of."]);
   if(cat==="battery")flags.push(["info","Batteries only suit their own make of tool, so other makes are left out."]);
-  if(scored[0]&&scored[0].conflict)flags.push(["bad",scored[0].r.id+" ranks high but contradicts the request ("+scored[0].checks.filter(c=>c.conflict).map(c=>c.text).join("; ")+")."]);
+  const conflict=matched&&scored[0].conflict;
+  if(conflict)flags.push(["bad",matched.partNo+" has different specifications. Check the part number with the customer."]);
+  else if(scored[0]&&scored[0].conflict)flags.push(["bad",scored[0].r.id+" ranks high but contradicts the request ("+scored[0].checks.filter(c=>c.conflict).map(c=>c.text).join("; ")+")."]);
   const openDiffs=diffs.filter(d=>!d.statedAlready);
   if(close.length>1&&openDiffs.length)flags.push(["warn",close.map(x=>x.r.id).join(", ")+(close.length===2?" both":" all")+" match what was stated but differ on "+openDiffs.map(d=>d.label.toLowerCase()).join(", ")+"."]);
   if(!scored.length)flags.push(["bad","No past quote shares enough specs. Treat this as a new item and gather the full specs."]);
 
   // Questions: first what separates the close quotes, then the category basics nobody stated.
   const qs=[],covered=new Set();
+  if(conflict)qs.push("Could you check the part number? The specifications I have for "+matched.partNo+" differ from your description.");
   for(const d of openDiffs){
     if(d.fact&&covered.has(d.fact))continue;
     const vals=d.vals.filter(v=>v!=="not listed");
@@ -806,7 +832,7 @@ function analyze(input){
   if(!scored.length)status={k:"bad",t:"No useful history",d:"Nothing in the quote history shares enough specs. Ask for full details."};
   else if(lead&&lead.pct>=70&&close.length<=1&&!warn)status={k:"ok",t:"One clear reference",d:lead.r.id+" lines up on everything stated. Confirm it with the customer before quoting."};
   else status={k:"warn",t:"Needs clarification",d:warn+" point"+(warn===1?"":"s")+" to settle before quoting."};
-  return {req,cands:scored,close,diffs,flags,questions,status};
+  return {req,cands:scored,close,diffs,flags,questions,status,conflict};
 }
 
 // How to ask about each spec. An empty string means another question already settles it.
@@ -829,10 +855,11 @@ function buildDraft(res,opt){
   const what=res.req.cat?CATS[res.req.cat].label.toLowerCase():"part";
   const L=["Subject: Re: your "+what+" enquiry","",opt.contact?"Hi "+opt.contact+",":"Hi,",""];
   if(opt.pinned){
-    const r=opt.pinned;
-    const qty = res.req.qty && !/box/.test(res.req.qty.label) ? res.req.qty.label + " × " : "";
+    const r=opt.pinned, order=orderFor(r,res.req.qty);
+    const qty=order?order.label+(r.packSize>1?" — ":" × "):"";
     L.push("Could you confirm this is the one you need?", "", qty + r.desc + " (" + r.partNo + ")", "");
-    if (!res.req.qty) L.push("How many do you need?", "");
+    if(!order)L.push("How many do you need?", "");
+    else if(order.extra)L.push("You asked for "+res.req.qty.n+". We sell these in full boxes. Would "+order.supplied+" work for you?", "");
     L.push("Once you confirm, I'll check stock and come back to you with a price.");
   }else{
     const n=res.questions.length;
@@ -948,11 +975,11 @@ function readSpans(raw, facts) {
 const joinAnd = (a) => (a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
 
 function card(c, hot, many) {
-	const r = c.r, on = pinned && pinned.id === r.id, n = last.req.qty && !/box/.test(last.req.qty.label) ? last.req.qty.n : 0;
+	const r = c.r, on = pinned && pinned.id === r.id, order = on && orderFor(r, last.req.qty);
 	const specs = Object.entries(r.specs).filter(([k]) => hot.has(k)).concat(Object.entries(r.specs).filter(([k]) => !hot.has(k))).slice(0, 4);
-	return '<article class="part sheet' + (on ? ' on' : pinned ? ' dim' : '') + '" data-id="' + r.id + '"><div class="draw">' + drawing(r, hot) + '</div><div class="info"><h3>' + html(r.desc) + '</h3><code>' + html(r.brand + ' ' + r.partNo) + '</code>'
+	return '<article class="part sheet' + (on ? ' on' : pinned ? ' dim' : '') + '" data-id="' + r.id + '"><div class="draw">' + drawing(r, hot) + '</div><div class="info"><h3>' + html(r.desc + (r.packSize > 1 ? ', box of ' + r.packSize : '')) + '</h3><code>' + html(r.brand + ' ' + r.partNo) + '</code>'
 		+ '<dl>' + specs.map(([k, v]) => '<div' + (hot.has(k) ? ' class="diff"' : '') + '><dt>' + html(k) + '</dt><dd>' + html(v) + '</dd></div>').join('') + '</dl>'
-		+ '<p class="last">Last quoted ' + monthYear(r.date) + ' at <b>' + money(r.price) + '</b>' + (on && n ? '. ' + n + ' would be <b>' + money(r.price * n) + '</b>' : '') + '</p>'
+		+ '<p class="last">Last quoted ' + monthYear(r.date) + ' at <b>' + money(r.price) + '</b>' + (r.packSize > 1 ? ' per box' : '') + (order ? '. ' + order.label + ' would be <b>' + money(r.price * order.count) + '</b>' : '') + '</p>'
 		+ (on && many ? '<a class="see-draft" href="#mailH">See updated reply ↓</a>' : '') + (many ? '<button type="button" class="btn soft" data-pin="' + r.id + '" aria-pressed="' + !!on + '">' + (on ? 'Clear selection' : 'Choose this part') + '</button>' : '') + '</div></article>';
 }
 
@@ -960,11 +987,11 @@ function render() {
 	const res = last, show = res.close.length ? res.close : res.cands.filter(c => !c.conflict && res.req.cat === c.r.cat).slice(0, 3);
 	const hot = new Set(res.diffs.filter((d) => !d.statedAlready).map((d) => d.label));
 	const sure = res.status.k === 'ok';
-	byId('foundH').textContent = !res.req.raw ? 'Enter a part description' : !show.length ? 'No matching past quotes' : sure ? 'One close match' : pinned ? 'Selected ' + pinned.partNo : show.length === 1 ? 'One possible match' : show.length + ' possible matches';
+	byId('foundH').textContent = !res.req.raw ? 'Enter a part description' : res.conflict ? 'Check the part number' : !show.length ? 'No matching past quotes' : sure ? 'One close match' : pinned ? 'Selected ' + pinned.partNo : show.length === 1 ? 'One possible match' : show.length + ' possible matches';
 	const open = res.diffs.filter((d) => !d.statedAlready).map((d) => (d.label === 'For cutting' ? 'material to cut' : d.label.toLowerCase()));
 	byId('foundP').textContent = !pinned && open.length ? 'Check the ' + joinAnd(open.slice(0, 4)) + '.' : '';
 	byId('cands').dataset.n = show.length;
-	byId('cands').innerHTML = show.map((c) => card(c, hot, show.length > 1)).join('') || (res.req.raw ? '<p class="none sheet">This demo knows bearings, V-belts, end mills, hydraulic adaptors, tool batteries, cap screws and cutting discs.</p>' : '');
+	byId('cands').innerHTML = show.map((c) => card(c, hot, show.length > 1)).join('') || (res.conflict ? '<p class="none sheet">' + html(res.cands[0].r.partNo) + ' is in your history, but the specifications differ. Check with the customer before pricing it.</p>' : res.req.raw ? '<p class="none sheet">This demo knows bearings, V-belts, end mills, hydraulic adaptors, tool batteries, cap screws and cutting discs.</p>' : '');
 	byId('mailH').textContent = pinned ? 'Confirm the part' : 'Draft reply';
 	byId('notes').innerHTML = pinned ? '' : res.flags.filter((f) => !/match what was stated|^Q-.*ranks high|No past quote|Couldn't tell/.test(f[1])).map((f) => '<li>' + html(f[1]) + '</li>').join('');
 	draft();

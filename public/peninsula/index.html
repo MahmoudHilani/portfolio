@@ -276,7 +276,9 @@ h1{font-size:clamp(40px,5.4vw,68px);line-height:.97}
 .fd-top [data-tag]{display:flex;flex:none}
 .tag{display:inline-flex;align-items:center;justify-content:center;min-height:24px;line-height:1.15;font-size:13px;font-weight:650;background:var(--mark-gap);color:#5a3a00;border-radius:5px;padding:1px 7px;white-space:nowrap}
 button.tag{min-height:28px;border:1px solid #a47315;position:relative;text-decoration:underline;text-underline-offset:2px;transition:transform 160ms var(--ease-out)}button.tag:active{transform:scale(.96)}
-.fd.open input:not([type=range]):not([type=checkbox]),.fd.open select{background:#fffaf0;border-color:#eebf62}
+#f-shipTo{display:block;width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 11px;resize:none;overflow:hidden;overflow-wrap:anywhere}
+#f-shipTo:focus{outline:2px solid var(--accent);outline-offset:1px}
+.fd.open input:not([type=range]):not([type=checkbox]),.fd.open select,.fd.open textarea{background:#fffaf0;border-color:#eebf62}
 .dims{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 92px;gap:8px}
 .dimin{position:relative}.dimin i{position:absolute;left:11px;top:50%;transform:translateY(-50%);font-style:normal;color:var(--muted);font-size:14px;pointer-events:none}
 .dimin input:not([type=range]):not([type=checkbox]){padding-left:30px}
@@ -291,6 +293,10 @@ button.tag{min-height:28px;border:1px solid #a47315;position:relative;text-decor
 @media (max-width:1000px){.fields{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:860px){.stage{grid-template-columns:1fr}.boxview{position:static;padding-top:28px;max-width:520px;margin:0 auto;width:100%}}
 @media (max-width:640px){.form{padding:22px 18px 24px;margin-top:32px}.email{padding:18px}.fields{grid-template-columns:1fr;gap:14px}.fd.w2{grid-column:auto}.dims{grid-template-columns:repeat(3,minmax(0,1fr))}.dims select{grid-column:1/-1}}
+@media(max-width:380px){
+  .dimin i{display:block;position:static;transform:none;margin:0 0 4px 2px}
+  .dimin input:not([type=range]):not([type=checkbox]){padding:0 7px}
+}
 
 </style>
 </head>
@@ -723,7 +729,8 @@ function parseQuoteEmail(raw) {
   } else set('board', 'missing', {note: 'Not stated. You can recommend one from the weight.'});
 
   /* ----- packed weight ----- */
-  const WRE = /(?<![\d.,\/])(\d+(?:\.\d+)?)(?:\s*(?:-|to)\s*(\d+(?:\.\d+)?))?\s*(lbs?\.?|pounds?|kgs?|kilograms?|kilos?|oz|ounces?|grams?)(?![a-z])(?!\s*(?:test|burst|ect|board)\b)/gi;
+  const number = String.raw`(-?(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)`;
+  const WRE = new RegExp(String.raw`(?<![\d.,\/])` + number + String.raw`(?:\s*(?:-|to)\s*` + number + String.raw`)?\s*(lbs?\.?|pounds?|kgs?|kilograms?|kilos?|oz|ounces?|grams?|g)(?![a-z])(?!\s*(?:test|burst|ect|board)\b)`, 'gi');
   const weights = [];
   while ((m = WRE.exec(text))) {
     const after = text.slice(m.index + m[0].length, m.index + m[0].length + 24);
@@ -738,15 +745,16 @@ function parseQuoteEmail(raw) {
     const unit = u.startsWith('k') ? 'kg' : u.startsWith('o') ? 'oz' : u.startsWith('g') ? 'g' : 'lb';
     const [ss, se] = sentenceBounds(text, m.index);
     const sentence = text.slice(ss, se);
-    weights.push({val: m[2] ? m[1] + '-' + m[2] : m[1], unit, start: m.index, end: m.index + m[0].length,
+    const bounds = [m[1], m[2]].filter(Boolean).map(n => Number(n.replace(/,/g, '')));
+    weights.push({val: bounds.join('-'), bounds, unit, start: m.index, end: m.index + m[0].length,
       ctx: /\b(weigh\w*|weight|each|per (?:box|carton|case)|packed|full|filled|loaded|total|heavy)\b/i.test(sentence),
       upto: /\b(?:up to|max(?:imum)?|no more than)\s*$/i.test(before)});
   }
   if (weights.length) {
     const w = weights[0];
-    values.weight = (w.upto ? 'up to ' : '') + w.val;
+    const converted = w.bounds.map(n => w.unit === 'g' ? n / 1000 : n);
+    values.weight = (w.upto ? 'up to ' : '') + converted.join('-');
     values.weightUnit = w.unit === 'g' ? 'kg' : w.unit;
-    if (w.unit === 'g') values.weight = String(+w.val / 1000);
     weights.forEach(x => mark('weight', x.start, x.end));
     const distinctW = [...new Set(weights.map(x => x.val + x.unit))];
     if (distinctW.length > 1) set('weight', 'check', {evidence: snippet(text, w.start, w.end), note: 'Several weights mentioned.',
@@ -758,7 +766,7 @@ function parseQuoteEmail(raw) {
 
   /* ----- quantity ----- */
   const QN = String.raw`(?:\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?\s?k\b|\d+)`;
-  const GUARD = String.raw`(?!\d|[.,\/]\d|\s*(?:x\b|x\d|by\s+\d|\*|#|"|''|in\b|inch|mm\b|cm\b|lbs?\b|pounds?|kgs?\b|oz\b|%|-?\s*colou?r|-?\s*flute|ect\b))`;
+  const GUARD = String.raw`(?!\d|[.,\/]\d|\s*(?:x\b|x\d|by\s+\d|\*|#|"|''|in\b|inch|mm\b|cm\b|lbs?\b|pounds?|kgs?\b|g\b|grams?\b|oz\b|%|-?\s*colou?r|-?\s*flute|ect\b))`;
   const qtySpans = [];
   const usageRe = new RegExp('(' + QN + String.raw`)\s*(?:boxes|cartons|units|pcs|pieces|cases|mailers)?\s*(?:a|per|each|\/)\s*(year|yr|month|mo|week|wk)\b|(` + QN + String.raw`)\s*(?:boxes|cartons|units|pcs|pieces)?\s*(annually|yearly|monthly|weekly)\b`, 'gi');
   while ((m = usageRe.exec(text))) {
@@ -771,7 +779,7 @@ function parseQuoteEmail(raw) {
   }
   const qtys = [];
   const addQ = (n, start, end, group) => {
-    if (!n || overlaps(qtySpans, start, end) || overlaps(dimSpans, start, end)) return;
+    if (weights.some(w => start < w.end && end > w.start) || !n || overlaps(qtySpans, start, end) || overlaps(dimSpans, start, end)) return;
     qtys.push({n, start, end, group});
   };
   const listRe = new RegExp(String.raw`\b(qty|quantit(?:y|ies)|quote|price|pricing (?:on|for)|need|order|ordering|run of|looking at)\b\s*(?:of|:|-|is|are|would be|=|on|for)?\s*(?:about|around|approx\.?|approximately|roughly|~)?\s*(` + QN + String.raw`(?:\s*(?:,|\/|or|and|&|-|to)\s*` + QN + ')*)' + GUARD, 'gi');
@@ -932,7 +940,44 @@ function filled(key, v) {
   if (key === 'dims') return [v.dimL, v.dimW, v.dimH].every(x => String(x).trim());
   return !!String(v[key] || '').trim();
 }
+function validDate(value) {
+  const s = value.toLowerCase().replace(/(\d)(?:st|nd|rd|th)\b/g, '$1').replace(/[,.]/g, '');
+  const months = ['jan','feb','mar','apr','may','jun','jul','aug','sep','oct','nov','dec'];
+  let day, month, year;
+  const uk = s.match(/^(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}|\d{2}))?$/);
+  const iso = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);
+  const written = s.match(/\b(\d{1,2})\s+([a-z]{3,})(?:\s+(\d{4}))?$/);
+  const us = s.match(/\b([a-z]{3,})\s+(\d{1,2})(?:\s+(\d{4}))?$/);
+  if (uk) [,day,month,year] = uk;
+  else if (iso) [,year,month,day] = iso;
+  else if (written || us) {
+    const match = written || us;
+    day = match[written ? 1 : 2];
+    month = months.indexOf(match[written ? 2 : 1].slice(0,3)) + 1;
+    year = match[3];
+  } else return !/^\d+[/-]/.test(s);
+  // Allow 29 February when the year is unspecified.
+  const y = !year ? 2000 : year.length === 2 ? 2000 + Number(year) : Number(year);
+  return month >= 1 && month <= 12 && day >= 1 && day <= new Date(Date.UTC(y, Number(month), 0)).getUTCDate();
+}
+
+function validDetail(key, v) {
+  if (!filled(key, v)) return true;
+  const positive = n => Number.isFinite(n) && n > 0;
+  if (key === 'dims') return [v.dimL, v.dimW, v.dimH].every(x => positive(toNumber(x)));
+  const value = String(v[key]).trim();
+  if (key === 'quantity') return value.split(/\s*(?:\/|or|and|&|[-–])\s*/i).every(n =>
+    /^(?:\d{1,3}(?:,\d{3})+|\d+|\d+(?:\.\d+)?\s?k)$/i.test(n) && Number.isSafeInteger(qtyValue(n)) && qtyValue(n) > 0);
+  if (key === 'weight') {
+    const bounds = value.replace(/^up to\s+/i, '').split(/\s*(?:[-–]|to)\s*/i).map(toNumber);
+    return bounds.every(positive) && (bounds.length === 1 || (bounds.length === 2 && bounds[0] <= bounds[1]));
+  }
+  if (key === 'needBy') return validDate(value);
+  return true;
+}
+
 function statusOf(key, v, meta) {
+  if (!validDetail(key, v)) return 'check';
   if (key === 'weight' && !filled('weight', v) && filled('board', v)) return 'na';
   const s = (meta[key] || {}).status;
   if (s) return s;
@@ -949,7 +994,8 @@ function buildFollowUp(v, meta, opts = {}) {
     asks.push('What are the length, width and depth in mm? Are those inside or outside measurements?');
   } else {
     if (st('dims') === 'check') {
-      if (q('dims')) asks.push(q('dims'));
+      if (!validDetail('dims', v)) asks.push('What are the length, width and depth of the box?');
+      else if (q('dims')) asks.push(q('dims'));
       else {
         const have = [['length', v.dimL], ['width', v.dimW], ['height', v.dimH]];
         const miss = have.filter(h => !String(h[1]).trim()).map(h => h[0]);
@@ -1191,7 +1237,7 @@ function buildForm() {
 		+ fd('print', 'Print type', select('print', opt(PRINTS, v.print)))
 		+ fd('quantity', 'Quantity', text('quantity'))
 		+ fd('frequency', 'Supply frequency', select('frequency', SUPPLY))
-		+ fd('shipTo', 'Delivery location', text('shipTo', 'Postcode, or collecting'), 'w2')
+		+ fd('shipTo', 'Delivery location', '<textarea rows="1" id="f-shipTo" data-key="shipTo" placeholder="Postcode, or collecting">' + html(v.shipTo) + '</textarea>', 'w2')
 		+ fd('needBy', 'Needed by', text('needBy'))
 		+ fd('board', 'Board (optional)', text('board'));
 }
@@ -1201,9 +1247,10 @@ function refresh() {
 	let ok = 0;
 	for (const el of document.querySelectorAll('.fd')) {
 		const k = el.dataset.field, all = k === 'dims' ? ['dims', 'units'] : [k], s = all.map(st);
-		const check = s.includes('check') && filled(k, v) && (k !== 'dims' || !!v.units) && !['print','needBy'].includes(k), open = REQUIRED.includes(k) && s.some(OPEN);
+		const check = s.includes('check') && filled(k, v) && validDetail(k, v) && (k !== 'dims' || !!v.units) && !['print','needBy'].includes(k), open = REQUIRED.includes(k) && s.some(OPEN);
 		if (REQUIRED.includes(k) && !open) ok++;
 		el.classList.toggle('open', open);
+		for (const field of el.querySelectorAll('input')) field.setAttribute('aria-invalid', String(!validDetail(k, v)));
 		el.querySelector('[data-tag]').innerHTML = !open ? '' : check ? '<button type="button" class="tag" data-ok="' + k + '" title="Use this value" aria-label="Confirm ' + html(el.querySelector('label').textContent) + '">Confirm</button>' : '<span class="tag">Ask</span>';
 	}
 	byId('count').textContent = ok + ' of 9 details ready';
@@ -1220,7 +1267,17 @@ function refresh() {
 	mail.set(m.body);
 }
 
-function fit() { const a = byId('email'); a.style.height = 'auto'; a.style.height = a.scrollHeight + 'px'; }
+function fitAddress() {
+	const address = byId('f-shipTo');
+	address.style.height = 'auto';
+	address.style.height = address.scrollHeight + 2 + 'px';
+}
+function fit() {
+	const a = byId('email');
+	a.style.height = 'auto';
+	a.style.height = a.scrollHeight + 'px';
+	fitAddress();
+}
 
 function highlight() {
 	const raw = byId('email').value;
@@ -1242,6 +1299,7 @@ function onEdit(e) {
 	const v = state.values, field = /^dim[LWH]$/.test(k) ? 'dims' : k === 'weightUnit' ? 'weight' : k;
 	if (v[k] === e.target.value) return;
 	v[k] = e.target.value;
+	if (field === 'shipTo') fitAddress();
 	if ((field === 'print' && v.print === 'Printed') || (field === 'needBy' && /^(asap|urgent)$/i.test(v.needBy.trim()))) {
 		state.meta[field] = {status:'check', question:field === 'print' ? 'How many colours do you need?' : 'What date do you need them by?'};
 		refresh();

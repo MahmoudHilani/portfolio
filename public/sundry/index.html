@@ -267,12 +267,12 @@ h1{line-height:1}
 .pad .chips{padding:14px 20px 18px}
 .q-head{display:flex;justify-content:space-between;align-items:baseline;flex-wrap:wrap;gap:4px 16px;padding:24px 26px 16px}
 .q-head p{color:var(--muted)}
-.row{padding:16px 26px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 128px 84px 32px;gap:4px 18px;align-items:center}
+.row{padding:16px 26px;border-top:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) 154px 84px 32px;gap:4px 18px;align-items:center}
 .row h3{font-weight:650;font-size:17px;overflow-wrap:anywhere}
-.row .sum{color:var(--muted);font-size:15px;margin-top:1px}
+.row .sum{overflow-wrap:anywhere;color:var(--muted);font-size:15px;margin-top:1px}
 .row .sum b{background:linear-gradient(transparent 12%,var(--hi) 12% 88%,transparent 88%);color:var(--ink);font-weight:650;padding:0 4px;margin:0 -1px;border-radius:2px}
 .row .price{text-align:right;font-weight:700;font-size:18px}
-.row .stepper{width:128px;grid-template-columns:39px minmax(0,1fr) 39px}
+.row .stepper{width:154px;grid-template-columns:39px minmax(0,1fr) 39px}
 .row .unit{grid-column:2;grid-row:2;text-align:center;font-size:14px;color:var(--muted);align-self:start;margin-top:-1px}
 .x{width:32px;height:32px;border-radius:8px;display:grid;place-items:center;color:var(--muted);font-size:20px;transition:background-color 140ms ease}
 @media (hover:hover) and (pointer:fine){.x:hover{background:var(--tint);color:var(--ink)}}
@@ -311,16 +311,29 @@ summary small{font-size:15px;color:var(--muted)}
 summary::after{content:"";width:11px;height:11px;border-right:2.5px solid;border-bottom:2.5px solid;transform:rotate(45deg) translate(-3px,-3px);transition:transform 200ms var(--ease-out);margin-right:6px}
 details[open] summary::after{transform:rotate(-135deg) translate(-3px,-3px)}
 .cat-wrap{overflow-x:auto;padding:0 26px}
-table{border-collapse:collapse;width:100%;min-width:820px}
+table{border-collapse:collapse;width:100%;table-layout:fixed}
 th{text-align:left;font-size:14px;font-weight:550;color:var(--muted);padding:4px 8px 6px 0}
 td{padding:3px 8px 3px 0}td:nth-child(1){width:25%}td:nth-child(3),td:nth-child(4){width:12%}td:nth-child(5),td:nth-child(6){width:9%}td:last-child{width:34px;padding-right:0}
-td input[aria-invalid=true]:not([type=range]):not([type=checkbox]){border-color:#c2410c;background:#fff5ef}
+td textarea{width:100%;display:block;min-height:42px;padding:8px 11px;border:1px solid var(--line);border-radius:9px;background:white;resize:none;overflow:hidden;overflow-wrap:anywhere}
+td textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 20%,transparent)}
+td textarea[aria-invalid=true],td input[aria-invalid=true]:not([type=range]):not([type=checkbox]){border-color:#c2410c;background:#fff5ef}
 .cat-foot{display:flex;flex-wrap:wrap;gap:18px;align-items:center;padding:16px 26px 26px}
-@media (max-width:960px){.desk{grid-template-columns:1fr}.pad{position:static}.pad textarea{min-height:0}}
+@media (max-width:960px){
+  .desk{grid-template-columns:1fr}.pad{position:static}.pad textarea{min-height:0}
+  .cat-wrap table,.cat-wrap tbody{display:block}
+  .cat-wrap thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .cat-wrap tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px;padding:16px 0;border-top:1px solid var(--line);position:relative}
+  .cat-wrap td{display:block;min-width:0;width:auto;padding:0}
+  .cat-wrap td[data-label]::before{content:attr(data-label);display:block;color:var(--muted);font-size:14px;margin-bottom:3px}
+  .cat-wrap td:nth-child(-n+2){grid-column:1/-1}
+  .cat-wrap td:first-child{padding-right:40px}
+  .cat-wrap td:last-child{position:absolute;top:45px;right:0}
+  .cat-wrap td:first-child textarea{font-weight:650}
+}
 @media (max-width:640px){
   .row{padding:16px 18px;grid-template-columns:minmax(0,1fr) auto 32px;gap:8px 12px}
-  .row .unit{grid-column:1;grid-row:4;width:128px;margin-top:-4px;overflow-wrap:anywhere}.row .what{grid-column:1/3}.row .x{grid-column:3;grid-row:1;align-self:start}
-  .row .stepper{grid-column:1;grid-row:3}
+  .row .unit{grid-column:1;grid-row:4;width:154px;margin-top:-4px;overflow-wrap:anywhere}.row .what{grid-column:1/3}.row .x{grid-column:3;grid-row:1;align-self:start}
+  .row .stepper{max-width:100%;grid-column:1;grid-row:3}
   .row .tip{grid-row:5}
   .row .tip.ask>*{min-width:0;overflow-wrap:anywhere}
   .row .unit:empty{display:none}
@@ -328,6 +341,10 @@ td input[aria-invalid=true]:not([type=range]):not([type=checkbox]){border-color:
   .row .packs{grid-row:2;grid-column:1/-1;margin-top:2px}
   .q-head{padding:20px 18px 14px}.q-foot{margin:0 18px;grid-template-columns:1fr}
   summary,.cat-foot{padding-left:18px;padding-right:18px}.cat-wrap{padding:0 18px}.pad .chips{padding:14px 18px 18px}
+}
+@media (max-width:360px){
+  .row .stepper,.row .unit{width:138px}
+  .row .stepper{grid-template-columns:34px minmax(0,1fr) 34px}
 }
 
 </style>
@@ -563,15 +580,27 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
 	const SKIP_LINE = /^(hi|hello|hey|dear|morning|good (morning|afternoon|evening)|thanks|thank you|many thanks|cheers|regards|kind regards|best( regards| wishes)?|sent from|could (we|you|i)|can (we|you|i)|please (send|find|could)|order[: ]*$)\b/i;
 
 	function extractQty(line) {
-		const dozen = line.match(/(?:^|[\s(])(\d+(?:\.\d+)?)\s+dozens?\b/i);
-		if (dozen) return { qty: Number(dozen[1]) * 12, how: dozen[1] + ' dozen' };
-		if (/(?:^|[\s(])(?:a|one|1)?\s*dozens?\b/i.test(line)) return { qty: 12, how: 'a dozen' };
-		const m = line.match(/(?:^|[\s(])(?:x|×|qty[:.]?)\s*(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)(?![\w/.])/i)
-			|| line.match(/(?:^|[\s(,:])(\d{1,3}(?:,\d{3})+|\d+(?:\.\d+)?)\s*(?:x|×|pcs|pc)?(?=$|[\s),.;:!?])/i);
-		if (m) return { qty: Number(m[1].replace(/,/g, '')) };
-		const w = line.toLowerCase().match(new RegExp('\\b(' + Object.keys(WORD_NUMBERS).join('|') + ')\\b'));
-		if (w) return { qty: WORD_NUMBERS[w[1]], how: w[1] };
-		return { qty: null };
+		// Product dimensions and paper weights do not count towards the order.
+		const clean = line.toLowerCase()
+			.replace(/\b\d+(?:\.\d+)?(?:\s*[x×]\s*\d+(?:\.\d+)?)*\s*(?:gsm|g\/m[2²]|mm|cm|mic(?:rons?)?|kg|ml)(?!\w)/g, ' ')
+			.replace(/\b\d+\/\d+\b/g, ' ')
+			.replace(/(\d),(?=\d{3}\b)/g, '$1')
+			.replace(/\b(?:a|an)\s+(?=dozen|box|pack|ream)/g, '1 ')
+			.replace(/\b[a-z]+\b/g, word => Object.hasOwn(WORD_NUMBERS, word) ? String(WORD_NUMBERS[word]) : word);
+		const none = { qty: null };
+		const amounts = regex => [...clean.matchAll(regex)].map(m => Number(m[1]));
+		const explicit = amounts(/\b(?:qty|quantity)\s*[:.=]?\s*(\d+(?:\.\d+)?)\b/g);
+		if (explicit.length) return explicit.length === 1 ? { qty: explicit[0] } : none;
+		if (/\d\s*(?:or|to|[-–])\s*\d/.test(clean)) return none;
+		const multiple = clean.match(/\b(\d+)\s*[x×]\s*(\d+)\b/);
+		if (multiple) return { qty: Number(multiple[1]) * Number(multiple[2]), how: multiple[0] };
+		const packs = amounts(/\b(\d+(?:\.\d+)?)\s*(?:x\s*)?(?:box(?:es)?|packs?|packets?|reams?|cases?|cartons?|wallets?|tubs?|pk|bx)\b/g);
+		if (packs.length) return packs.length === 1 ? { qty: packs[0] } : none;
+		if (/\b(?:box|pack|ream|wallet) of \d+\b/.test(clean)) return amounts(/\b(\d+)\b/g).length === 1 ? { qty: 1 } : none;
+		const dozen = clean.match(/\b(?:(\d+(?:\.\d+)?)\s+)?dozens?\b/);
+		if (dozen) return { qty: Number(dozen[1] || 1) * 12, how: dozen[0] };
+		const numbers = amounts(/(?:^|[\s(,:×]|\bx)(\d+(?:\.\d+)?)(?=\b|x\b|pcs?\b)/g);
+		return numbers.length === 1 ? { qty: numbers[0] } : none;
 	}
 
 	function scoreItem(tokens, lineLower, item) {
@@ -625,6 +654,28 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
 
 	function parseOrder(text, catalogue) {
 		return String(text).split(/\r?\n|;/).map((l) => parseLine(l, catalogue)).filter(Boolean);
+	}
+
+	// Match each occurrence separately so two identical lines can have different edits.
+	function reconcileOrder(text, catalogue, previous) {
+		const queues = new Map();
+		for (const row of previous) {
+			if (!queues.has(row.text)) queues.set(row.text, []);
+			queues.get(row.text).push(row);
+		}
+		return parseOrder(text, catalogue).map(row => {
+			const old = queues.get(row.text)?.shift();
+			if (!old) return row;
+			row.id = old.id;
+			row.removed = old.removed;
+			if (old.touchedQty) Object.assign(row, { qty: old.qty, requested: old.requested, touchedQty: true });
+			if (old.touchedItem) {
+				row.itemId = catalogue.some(c => c.id === old.itemId) ? old.itemId : null;
+				row.touchedItem = !!row.itemId;
+			}
+			if (old.resolved && old.itemId === row.itemId && row.parse.candidates.length === 1) row.resolved = true;
+			return row;
+		});
 	}
 
 	function itemProblems(item, catalogue) {
@@ -845,9 +896,10 @@ function rowHtml(l, i) {
 	const { row, d } = l, item = d.item;
 	const spare = d.ok && d.excess ? ', <b>' + num(d.excess) + ' spare</b>' : '';
 	const priced = inQuote(l);
-	const sum = priced ? (d.size === 1 ? num(d.packs) + ' at ' + euro(d.priceC) + ' each' : num(d.packs) + ' ' + html(unitWord(d.packs, item.packLabel || 'pack')) + ' of ' + num(d.size) + ' at ' + euro(d.priceC) + spare) : '“' + html(row.text) + '”';
+	const title = item && (priced || row.touchedItem || row.parse.candidates.length < 2) ? item.name : row.text;
+	const sum = priced ? (d.size === 1 ? num(d.packs) + ' at ' + euro(d.priceC) + ' each' : num(d.packs) + ' ' + html(unitWord(d.packs, item.packLabel || 'pack')) + ' of ' + num(d.size) + ' at ' + euro(d.priceC) + spare) : title === row.text ? '' : '“' + html(row.text) + '”';
 	const units = d.ok && row.mode === 'unit' && Number.isInteger(row.qty) ? d.units : row.qty, word = !item || d.size === 1 ? '' : pluralise(row.mode === 'pack' ? item.packLabel || 'pack' : item.unit);
-	return '<li class="row" data-row="' + row.id + '"><div class="what"><h3>' + html(item && (priced || row.touchedItem || row.parse.candidates.length < 2) ? item.name : row.text) + '</h3><p class="sum num">' + sum + '</p></div>'
+	return '<li class="row" data-row="' + row.id + '"><div class="what"><h3>' + html(title) + '</h3>' + (sum ? '<p class="sum num">' + sum + '</p>' : '') + '</div>'
 		+ '<div class="stepper"><button type="button" data-act="less" aria-label="One fewer">−</button><input data-act="qty" type="number" min="0" inputmode="numeric" aria-label="How many ' + html(word || row.text) + '" value="' + (units == null ? '' : units) + '"><button type="button" data-act="more" aria-label="One more">+</button></div><small class="unit">' + html(word) + '</small>'
 		+ '<span class="price num">' + (priced ? euro(d.cents) : '—') + '</span><button type="button" class="x" data-act="del" aria-label="Remove line ' + (i + 1) + '">×</button>'
 		+ (priced ? packsHtml(d) : '') + question(l) + '</li>';
@@ -878,8 +930,30 @@ function render() {
 	if (li && act) { const again = document.querySelector('[data-row="' + li.dataset.row + '"] [data-act="' + act + '"]'); if (again) again.focus({ preventScroll: true }); }
 }
 
-function fit() { const a = byId('paste'); a.style.height = 'auto'; a.style.height = Math.ceil((a.scrollHeight - 20) / 36) * 36 + 20 + 'px'; }
-function read() { state.rows = parseOrder(byId('paste').value, state.catalogue); render(); fit(); }
+function grow(el) { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; }
+function fitOrder() {
+	const a = byId('paste');
+	a.style.height = 'auto';
+	a.style.height = Math.ceil((a.scrollHeight - 20) / 36) * 36 + 20 + 'px';
+}
+function fitCatalogue() {
+	if (!byId('cat').offsetWidth) return;
+	const fields = Array.from(byId('cat').querySelectorAll('textarea'));
+	fields.forEach(el => el.style.height = 'auto');
+	const heights = fields.map(el => el.scrollHeight + 2);
+	fields.forEach((el, i) => el.style.height = heights[i] + 'px');
+}
+function fit() {
+	fitOrder();
+	fitCatalogue();
+}
+let sourceRows = [];
+function read() {
+	sourceRows = reconcileOrder(byId('paste').value, state.catalogue, sourceRows);
+	state.rows = sourceRows.filter(row => !row.removed);
+	render();
+	fitOrder();
+}
 
 const rowOf = (el) => state.rows.find((r) => r.id === el.closest('[data-row]').dataset.row);
 byId('rows').addEventListener('click', (e) => {
@@ -888,7 +962,7 @@ byId('rows').addEventListener('click', (e) => {
 	const row = rowOf(b), d = derive(row), a = b.dataset.act, now = d.ok && row.mode === 'unit' ? d.units : Math.ceil(row.qty || 0);
 	if (a === 'less') setQty(row, Math.max(1, now - 1));
 	else if (a === 'more') setQty(row, now + 1);
-	else if (a === 'del') state.rows = state.rows.filter((r) => r !== row);
+	else if (a === 'del') { row.removed = true; state.rows = state.rows.filter((r) => r !== row); }
 	else if (a === 'item') choose(row, b.dataset.id);
 	else if (a === 'ok') row.resolved = true;
 	else if (a === 'set') setQty(row, Number(b.dataset.n));
@@ -914,14 +988,23 @@ byId('customer').addEventListener('input', (e) => { state.customer = e.target.va
 byId('copy').addEventListener('click', () => copyText(mailPre.textContent, mailPre, 'Quote copied'));
 
 /* ---------- Product list ---------- */
-const cell = (c, f, label, n) => '<td><input data-cf="' + f + '" aria-label="' + label + '" value="' + html(c[f]) + '"' + (n ? ' type="number" min="0" step="' + n + '" inputmode="decimal"' : ' autocomplete="off"') + '></td>';
+function cell(c, f, label, step) {
+	const attr = ' data-cf="' + f + '" aria-label="' + label + '"';
+	const input = f === 'name' || f === 'keywords'
+		? '<textarea rows="1"' + attr + '>' + html(c[f]) + '</textarea>'
+		: '<input' + attr + ' value="' + html(c[f]) + '"' + (step ? ' type="number" min="0" step="' + step + '" inputmode="decimal"' : ' autocomplete="off"') + '>';
+	return '<td data-label="' + label + '">' + input + '</td>';
+}
 function renderCat() {
 	byId('catCount').textContent = state.catalogue.length + ' products';
-	byId('cat').innerHTML = state.catalogue.map((c) => '<tr data-cat="' + c.id + '">' + cell(c, 'name', 'Product') + cell(c, 'keywords', 'Words customers use') + cell(c, 'unit', 'One is a') + cell(c, 'packLabel', 'Sold by the') + cell(c, 'packSize', 'In a pack', '1') + cell(c, 'price', 'Price a pack', '0.01') + '<td><button type="button" class="x" aria-label="Remove ' + html(c.name) + '">×</button></td></tr>').join('');
+	byId('cat').innerHTML = state.catalogue.map((c) => '<tr data-cat="' + c.id + '">' + cell(c, 'name', 'Product') + cell(c, 'keywords', 'Search terms') + cell(c, 'unit', 'Unit') + cell(c, 'packLabel', 'Pack type') + cell(c, 'packSize', 'Pack size', '1') + cell(c, 'price', '€ per pack', '0.01') + '<td><button type="button" class="x" aria-label="Remove ' + html(c.name) + '">×</button></td></tr>').join('');
+	fitCatalogue();
 }
+byId('cat').closest('details').addEventListener('toggle', fitCatalogue);
 byId('cat').addEventListener('input', (e) => {
 	const c = catById(e.target.closest('tr').dataset.cat), f = e.target.dataset.cf;
 	c[f] = e.target.type === 'number' ? (e.target.value === '' ? '' : Number(e.target.value)) : e.target.value;
+	if (e.target.tagName === 'TEXTAREA') grow(e.target);
 	e.target.setAttribute('aria-invalid', String(!!itemProblems(c, state.catalogue)[f]));
 	render();
 });
@@ -939,13 +1022,19 @@ byId('catAdd').addEventListener('click', () => {
 	const n = uid('item');
 	state.catalogue.push({ id: uid('c'), sku: 'NEW-' + n, name: '', keywords: '', unit: 'item', packLabel: 'pack', packSize: 10, price: 5 });
 	renderCat();
-	byId('cat').querySelector('tr:last-child input').focus();
+	byId('cat').querySelector('tr:last-child [data-cf=name]').focus();
 });
-byId('catReset').addEventListener('click', () => { state.catalogue = freshCatalogue(); renderCat(); read(); });
+byId('catReset').addEventListener('click', () => {
+	const prior = state.catalogue;
+	state.catalogue = freshCatalogue().map(item => ({...item, id: prior.find(c => c.sku === item.sku)?.id || item.id}));
+	renderCat();
+	read();
+});
 
 window.addEventListener('resize', fit);
 if (document.fonts) document.fonts.ready.then(fit);
 state.customer = byId('customer').value;
+byId('samples').addEventListener('click', e => { if (e.target.closest('[data-sample]')) sourceRows = []; });
 const sync = samples(byId('samples'), byId('paste'), SAMPLES.map((s) => [s.label, s.text]), read);
 byId('paste').value = SAMPLES[0].text;
 sync();

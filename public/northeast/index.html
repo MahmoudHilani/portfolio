@@ -546,20 +546,20 @@ const splitSubject = (t) => { const m = /^Subject: (.*)\n\n([\s\S]*)$/.exec(t); 
 
 var SAMPLE = {
   catalogue: [
-    {id:"c1", name:"Centrefeed roll 8×200m", unit:"m", packs:8, perPack:200, price:27},
-    {id:"c2", name:"Hand towel roll 6×150m", unit:"m", packs:6, perPack:150, price:22.5},
-    {id:"c3", name:"Interfold towel 15×200 sheets", unit:"sheets", packs:15, perPack:200, price:20.25},
-    {id:"c4", name:"Foam hand soap refill 4×5L", unit:"L", packs:4, perPack:5, price:38},
-    {id:"c5", name:"Floor cleaner 2×10L", unit:"L", packs:2, perPack:10, price:13.5},
-    {id:"c6", name:"Nitrile gloves M 10×100", unit:"pcs", packs:10, perPack:100, price:36.5}
+    {id:"c1", name:"Centrefeed roll", unit:"m", packs:8, perPack:200, price:27},
+    {id:"c2", name:"Hand towel roll", unit:"m", packs:6, perPack:150, price:22.5},
+    {id:"c3", name:"Interfold towel", unit:"sheets", packs:15, perPack:200, price:20.25},
+    {id:"c4", name:"Foam hand soap refill", unit:"L", packs:4, perPack:5, price:38},
+    {id:"c5", name:"Floor cleaner", unit:"L", packs:2, perPack:10, price:13.5},
+    {id:"c6", name:"Nitrile gloves M", unit:"pcs", packs:10, perPack:100, price:36.5}
   ],
   invoice: [
-    {id:"i1", name:"Centrefeed roll 12×100m", unit:"m", need:4800, packs:12, perPack:100, price:24, match:"c1"},
-    {id:"i2", name:"Hand towel roll 6×100m", unit:"m", need:1800, packs:6, perPack:100, price:15.6, match:"c2"},
-    {id:"i3", name:"C-fold towel 20×150 sheets", unit:"sheets", need:12000, packs:20, perPack:150, price:19.8, match:"c3"},
-    {id:"i4", name:"Foam hand soap 12×0.8L", unit:"L", need:19.2, packs:12, perPack:0.8, price:25.92, match:"c4"},
-    {id:"i5", name:"Floor cleaner 4×5L", unit:"L", need:45, packs:4, perPack:5, price:30, match:"c5"},
-    {id:"i6", name:"Nitrile gloves M 10×100", unit:"pcs", need:3000, packs:10, perPack:100, price:42, match:""}
+    {id:"i1", name:"Centrefeed roll", unit:"m", need:4800, packs:12, perPack:100, price:24, match:"c1"},
+    {id:"i2", name:"Hand towel roll", unit:"m", need:1800, packs:6, perPack:100, price:15.6, match:"c2"},
+    {id:"i3", name:"C-fold towel", unit:"sheets", need:12000, packs:20, perPack:150, price:19.8, match:"c3"},
+    {id:"i4", name:"Foam hand soap", unit:"L", need:19.2, packs:12, perPack:0.8, price:25.92, match:"c4"},
+    {id:"i5", name:"Floor cleaner", unit:"L", need:45, packs:4, perPack:5, price:30, match:"c5"},
+    {id:"i6", name:"Nitrile gloves M", unit:"pcs", need:3000, packs:10, perPack:100, price:42, match:""}
   ]
 };
 
@@ -590,10 +590,10 @@ function compareLine(line, catalogue){
     if (!m) { r.status = "nomatch"; r.issues.push("Chosen catalogue pack no longer exists."); return r; }
     if (m.unit !== line.unit) {
       r.status = "unit"; r.pack = m;
-      r.issues.push("Unit mismatch: invoice is in " + line.unit + ", " + m.name + " is in " + m.unit + ". Units cannot be compared.");
+      r.issues.push("Unit mismatch: invoice is in " + line.unit + ", " + caseName(m) + " is in " + m.unit + ". Units cannot be compared.");
       return r;
     }
-    if (!validPack(m)) { r.status = "invalid"; r.pack = m; r.issues.push(m.name + " has a missing or zero value."); return r; }
+    if (!validPack(m)) { r.status = "invalid"; r.pack = m; r.issues.push(caseName(m) + " has a missing or zero value."); return r; }
     pool = [m];
   } else {
     r.status = "nomatch"; r.issues.push("No equivalent picked yet."); return r;
@@ -641,6 +641,12 @@ function perUnit(p, unit){
   return v + " a " + ({ sheets: "sheet", m: "metre", L: "litre", pcs: "piece" }[unit] || unit);
 }
 function packLabel(p){ return p.packs + "×" + num(p.perPack) + " " + p.unit; }
+function caseName(p) {
+  const name = p.name.trim() || "Unnamed item";
+  if (!p.name.trim() || !Number.isSafeInteger(p.packs) || p.packs <= 0 || !isPos(p.perPack)) return name;
+  const unit = p.unit === "pcs" ? "" : p.unit === "sheets" ? " sheets" : p.unit;
+  return name + " " + p.packs + "×" + p.perPack + unit;
+}
 function esc(s){ return String(s).replace(/[&<>"']/g, function(ch){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]; }); }
 
 function buildQuote(result, customer){
@@ -655,7 +661,7 @@ function buildQuote(result, customer){
     L.push("You save " + fmt(t.savingC) + " (" + pct(t.savingC, t.curC) + ") on the items below. That brings the cost from " + fmt(t.curC) + " to " + fmt(t.propC) + " before VAT.", "");
     result.quotable.forEach(function(r, i){
       var l = r.line, c = r.current, p = r.proposed;
-      L.push((i + 1) + ". " + r.pack.name + " (you buy " + l.name + ")");
+      L.push((i + 1) + ". " + caseName(r.pack) + (l.name.trim() ? " (you buy " + caseName(l) + ")" : ""));
       L.push("   For " + num(l.need) + " " + l.unit + ": " + c.cases + " × " + fmt(cents(l.price)) + " = " + fmt(c.costC) +
              " now, " + p.cases + " × " + fmt(cents(r.pack.price)) + " = " + fmt(p.costC) + " with us.");
       L.push("   You save " + fmt(r.savingC) + " (" + pct(r.savingC, c.costC) + "). That's " + perUnit(p.perUnit, l.unit) + " instead of " + perUnit(c.perUnit, l.unit) + ".");
@@ -695,17 +701,17 @@ function lineRow(r) {
 	const l = r.line, sug = r.status === 'nomatch' ? suggest(l) : null;
 	const now = r.current ? r.current.cases + ' ' + caseWord(r.current.cases) + ' at ' + fmt(cents(l.price)) : 'Missing a figure';
 	let ours;
-	if (sug) ours = '<button type="button" class="pick" data-pick="' + sug.id + '">Match with ' + html(sug.name) + '</button>';
+	if (sug) ours = '<button type="button" class="pick" data-pick="' + sug.id + '">Match with ' + html(caseName(sug)) + '</button>';
 	else {
 		const detail = r.proposed ? r.proposed.cases + ' ' + caseWord(r.proposed.cases) + ' at ' + fmt(cents(r.pack.price)) : '';
 		const why = r.status === 'ok' ? '' : r.issues[0];
-		ours = '<b>' + html(r.pack ? r.pack.name : 'No match yet') + '</b><small' + (why ? ' class="why"' : '') + '>' + html(why || detail) + '</small>'
+		ours = '<b>' + html(r.pack ? caseName(r.pack) : 'No match yet') + '</b><small' + (why ? ' class="why"' : '') + '>' + html(why || detail) + '</small>'
 			+ '<span class="amt num">' + (r.proposed ? fmt(r.proposed.costC) : '') + '</span>'
 			+ '<span class="res num">' + (r.status === 'ok' ? 'saves ' + fmt(r.savingC) : RESULT[r.status]) + '</span>';
 	}
 	return '<li class="ln' + (r.status === 'ok' ? '' : ' out') + (l.id === selected ? ' on' : '') + '" data-id="' + l.id + '" data-status="' + r.status + '">'
-		+ '<button type="button" class="open" aria-label="Open ' + html(l.name) + '"' + (l.id === selected ? ' aria-current="true"' : '') + '></button>'
-		+ '<div class="cell"><b>' + html(l.name || 'Unnamed item') + '</b><small class="num">' + now + '</small><span class="amt num">' + (r.current ? fmt(r.current.costC) : '') + '</span></div>'
+		+ '<button type="button" class="open" aria-label="Open ' + html(caseName(l)) + '"' + (l.id === selected ? ' aria-current="true"' : '') + '></button>'
+		+ '<div class="cell"><b>' + html(caseName(l)) + '</b><small class="num">' + now + '</small><span class="amt num">' + (r.current ? fmt(r.current.costC) : '') + '</span></div>'
 		+ '<div class="cell own">' + ours + '</div></li>';
 }
 
@@ -754,9 +760,13 @@ function casesHtml(c) {
 function drawChart(r) {
 	const box = byId('chart'), l = r.line;
 	if (!r.current || !r.proposed) { box.innerHTML = '<p class="hint">Pick a match to see the two prices side by side.</p>'; return; }
-	const W = Math.max(238, box.clientWidth || 560), H = 300, L = 48, R = 62, T = 16, B = 34, max = scale;
+	const W = Math.max(238, box.clientWidth || 560), H = 300, R = 62, T = 16, B = 34, max = scale;
 	const top = Math.max(costFor(max, l).costC, costFor(max, r.pack).costC) * 1.08;
 	if (!Number.isFinite(top) || top <= 0 || !Number.isFinite(max)) { box.replaceChildren(); return; }
+	const nice = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((k) => k >= v); };
+	const ty = nice(top / 4), tx = nice(max / (W < 420 ? 3 : 5));
+	const label = '€' + num(Math.floor(top / ty) * ty / 100);
+	const L = Math.max(48, 14 + Math.ceil(label.length * 8));
 	const x = (q) => L + (q / max) * (W - L - R), y = (c) => H - B - (c / top) * (H - T - B);
 	const steps = (p) => {
 		const u = p.packs * p.perPack, cases = Math.max(1, Math.ceil(max / u - 1e-9));
@@ -775,8 +785,6 @@ function drawChart(r) {
 		const mid = (cuts[i - 1] + cuts[i]) / 2, p = at(a, mid), o = at(b, mid);
 		if (p && o && o[2] < p[2]) wins += '<rect x="' + x(cuts[i - 1]).toFixed(1) + '" y="' + y(p[2]).toFixed(1) + '" width="' + (x(cuts[i]) - x(cuts[i - 1])).toFixed(1) + '" height="' + (y(o[2]) - y(p[2])).toFixed(1) + '"/>';
 	}
-	const nice = (v) => { const e = Math.pow(10, Math.floor(Math.log10(v))); return [1, 2, 2.5, 5, 10].map((k) => k * e).find((k) => k >= v); };
-	const ty = nice(top / 4), tx = nice(max / (W < 420 ? 3 : 5));
 	let grid = '';
 	for (let v = 0; v <= top; v += ty) grid += '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" stroke="#e3e9f4"/><text x="' + (L - 10) + '" y="' + (y(v) + 4) + '" text-anchor="end">€' + num(v / 100) + '</text>';
 	for (let v = tx; v <= max * 1.0001; v += tx) grid += '<text x="' + x(v) + '" y="' + (H - 10) + '" text-anchor="middle">' + num(v) + '</text>';
@@ -785,7 +793,7 @@ function drawChart(r) {
 	const push = Math.abs(endA - endB) < 18 ? (18 - Math.abs(endA - endB)) / 2 : 0, up = endA <= endB ? -1 : 1;
 	const flip = cx > W - R - 74, tag = Math.abs(ya - yb) < 18 ? 9 : 0, hi = ya <= yb ? -1 : 1;
 	const val = (yy, d, c) => '<text class="val" stroke="#fff" stroke-width="5" paint-order="stroke" stroke-linejoin="round" x="' + (cx + (flip ? -12 : 12)) + '" y="' + (yy + 5 + d) + '" text-anchor="' + (flip ? 'end' : 'start') + '">' + fmt(c) + '</text>';
-	box.innerHTML = '<svg width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Order cost by quantity. ' + html(verdict(r).slice(0, 2).join(' ')) + '">' + grid
+	box.innerHTML = '<svg data-left="' + L + '" data-right="' + R + '" width="' + W + '" height="' + H + '" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="Order cost by quantity. ' + html(verdict(r).slice(0, 2).join(' ')) + '">' + grid
 		+ '<g fill="#0f7a4a" fill-opacity=".14">' + wins + '</g>'
 		+ '<path d="' + path(a) + '" fill="none" stroke="' + THEIRS + '" stroke-width="2.5" stroke-linejoin="round"/><path d="' + path(b) + '" fill="none" stroke="' + OURS + '" stroke-width="3" stroke-linejoin="round"/>'
 		+ '<text class="name" x="' + (W - R + 9) + '" y="' + (endA + 5 + up * push) + '">Theirs</text><text class="name" x="' + (W - R + 9) + '" y="' + (endB + 5 - up * push) + '">Yours</text>'
@@ -803,7 +811,7 @@ function renderBench() {
 	byId('lines').closest('.papers').hidden = !state.invoice.length;
 	if (!l) return;
 	const r = compareLine(l, state.catalogue), v = verdict(r);
-	byId('benchTitle').textContent = l.name || 'Unnamed item';
+	byId('benchTitle').textContent = caseName(l);
 	byId('verdict').className = 'verdict' + (v[2] ? ' no' : '');
 	byId('verdict').innerHTML = '<b>' + html(v[0]) + '</b> ' + html(v[1]);
 	byId('tryQty').hidden = l.id !== 'i1' || l.unit !== 'm';
@@ -846,7 +854,7 @@ function openLine(id) {
 			+ '<div><label for="e-unit">Sold by</label><select id="e-unit" data-line="unit">' + UNITS.map((u) => '<option' + (u === l.unit ? ' selected' : '') + '>' + u + '</option>').join('') + '</select></div></div>'
 			+ '<div class="f-row">' + field('e-packs', 'Packs per case', l.packs, numAttrs('line', 'packs')) + field('e-per', packWord(l.unit), l.perPack, numAttrs('line', 'perPack')) + field('e-price', '€ per case', l.price, numAttrs('line', 'price')) + '</div></div>'
 			+ '<div><h3>What you\'d send</h3><div class="f-one"><label for="e-match">Your product</label><select id="e-match" data-line="match"><option value="">Choose one</option>'
-			+ state.catalogue.map((c) => '<option value="' + c.id + '"' + (c.id === l.match ? ' selected' : '') + '>' + html(c.name) + '</option>').join('') + '<option value="+">Add one of your own</option></select></div>'
+			+ state.catalogue.map((c) => '<option value="' + c.id + '"' + (c.id === l.match ? ' selected' : '') + '>' + html(caseName(c)) + '</option>').join('') + '<option value="+">Add one of your own</option></select></div>'
 			+ (p ? (p.own ? '<div class="f-row two">' + field('p-name', 'Name', p.name, 'data-pack="name" autocomplete="off"') + '</div>' : '') + '<div class="f-row">' + field('p-packs', 'Packs per case', p.packs, numAttrs('pack', 'packs')) + field('p-per', packWord(p.unit), p.perPack, numAttrs('pack', 'perPack')) + field('p-price', '€ per case', p.price, numAttrs('pack', 'price')) + '</div>' : '')
 			+ '</div><div class="b-end"><button type="button" class="link" id="removeLine">Remove this line</button></div>';
 	}
@@ -890,16 +898,9 @@ byId('edit').addEventListener('input', (e) => {
 	if (e.target.type === 'number') {
 		const bad = !isPos(own[f]) || (f === 'price' && !cents(own[f])) || (f === 'packs' && !Number.isInteger(own[f]));
 		e.target.classList.toggle('invalid', bad);
-		if (f !== 'price' && !own.own) {
-			const suffix = /\s\d+×\d+(?:\.\d+)?(.*)$/;
-			if (suffix.test(own.name) && validPack(own)) {
-				own.name = own.name.replace(suffix, (_, unit) => ' ' + own.packs + '×' + own.perPack + unit);
-				if (own === l) byId('e-name').value = own.name;
-			}
-		}
 		setScale();
 	}
-	if (own !== l) document.querySelectorAll('#e-match option').forEach(o => { if (o.value === own.id) o.textContent = own.name; });
+	if (own !== l) document.querySelectorAll('#e-match option').forEach(o => { if (o.value === own.id) o.textContent = caseName(own); });
 	renderSheet();
 	renderBench();
 });
@@ -926,7 +927,8 @@ function dragTo(e) {
 	const svg = chart.querySelector('svg');
 	if (!svg) return;
 	const b = svg.getBoundingClientRect(), step = Number(byId('needRange').step);
-	const q = ((e.clientX - b.left - 48) / (b.width - 48 - 62)) * scale;
+	const left = +svg.dataset.left, right = +svg.dataset.right;
+	const q = ((e.clientX - b.left) * svg.viewBox.baseVal.width / b.width - left) / (svg.viewBox.baseVal.width - left - right) * scale;
 	setNeed(Number((Math.max(1, Math.min(scale / step, Math.round(q / step))) * step).toPrecision(8)));
 }
 chart.addEventListener('pointerdown', (e) => { if (dragging !== null) return; dragging = e.pointerId; chart.setPointerCapture(e.pointerId); dragTo(e); });
